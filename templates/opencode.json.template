@@ -1,0 +1,57 @@
+﻿{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "gemini-gw/google-ai-studio/gemini-flash-lite-latest",
+  "plugins": [
+    "@azumag/opencode-rate-limit-fallback@2.1.0"
+  ],
+  "provider": {
+    "gemini-gw": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Google AI Studio via CF AI Gateway (default)",
+      "options": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/default/compat",
+        "apiKey": "{env:GEMINI_API_KEY}",
+        "headers": {
+          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN}"
+        }
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Gemini Flash Lite (default)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "Gemini 3.5 Flash Lite (default)" },
+        "google-ai-studio/gemini-3.5-flash": { "name": "Gemini 3.5 Flash (default)" }
+      }
+    },
+    "gemini-gw2": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Google AI Studio via CF AI Gateway (gw2)",
+      "options": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/gw2/compat",
+        "apiKey": "{env:GEMINI_API_KEY_2}",
+        "headers": {
+          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN_GW2}"
+        }
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Gemini Flash Lite (gw2)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "Gemini 3.5 Flash Lite (gw2)" },
+        "google-ai-studio/gemini-3.5-flash": { "name": "Gemini 3.5 Flash (gw2)" }
+      }
+    },
+    "gemini-gw3": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Google AI Studio via CF AI Gateway (gw3)",
+      "options": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/gw3/compat",
+        "apiKey": "{env:GEMINI_API_KEY_3}",
+        "headers": {
+          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN_GW3}"
+        }
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Gemini Flash Lite (gw3)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "Gemini 3.5 Flash Lite (gw3)" },
+        "google-ai-studio/gemini-3.5-flash": { "name": "Gemini 3.5 Flash (gw3)" }
+      }
+    }
+  }
+}

@@ -2,5 +2,6 @@
 Gemini.txt
 *.bak-*
 models-status.json
+secrets.txt
 node_modules/
 .wrangler/
