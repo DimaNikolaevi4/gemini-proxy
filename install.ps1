@@ -60,6 +60,12 @@ if (-not (Test-Path $OpenCodeConfigDir)) { New-Item -ItemType Directory -Path $O
 function Render-Template($src, $dst) {
     $content = Get-Content $src -Raw
     $content = $content -replace '\{\{ACCOUNT_ID\}\}', $secrets['ACCOUNT_ID']
+    $content = $content -replace '\{\{KEY_1\}\}', $secrets['KEY_1']
+    $content = $content -replace '\{\{KEY_2\}\}', $secrets['KEY_2']
+    $content = $content -replace '\{\{KEY_3\}\}', $secrets['KEY_3']
+    $content = $content -replace '\{\{TOKEN_DEFAULT\}\}', $secrets['TOKEN_DEFAULT']
+    $content = $content -replace '\{\{TOKEN_GW2\}\}', $secrets['TOKEN_GW2']
+    $content = $content -replace '\{\{TOKEN_GW3\}\}', $secrets['TOKEN_GW3']
     if (Test-Path $dst) {
         $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
         Copy-Item $dst $bak
@@ -89,3 +95,4 @@ Write-Host ""
 Write-Host "Установка завершена. Дальше:" -ForegroundColor Cyan
 Write-Host "  1. Закрой и открой новый терминал (чтобы подхватились User env vars)."
 Write-Host "  2. Запусти: powershell -File $RepoRoot\verify.ps1"
+

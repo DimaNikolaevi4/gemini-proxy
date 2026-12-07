@@ -10,9 +10,9 @@
       "name": "Google AI Studio via CF AI Gateway (default)",
       "options": {
         "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/default/compat",
-        "apiKey": "{env:GEMINI_API_KEY}",
+        "apiKey": "{{KEY_1}}",
         "headers": {
-          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN}"
+          "cf-aig-authorization": "Bearer {{TOKEN_DEFAULT}}"
         }
       },
       "models": {
@@ -26,9 +26,9 @@
       "name": "Google AI Studio via CF AI Gateway (gw2)",
       "options": {
         "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/gw2/compat",
-        "apiKey": "{env:GEMINI_API_KEY_2}",
+        "apiKey": "{{KEY_2}}",
         "headers": {
-          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN_GW2}"
+          "cf-aig-authorization": "Bearer {{TOKEN_GW2}}"
         }
       },
       "models": {
@@ -42,9 +42,9 @@
       "name": "Google AI Studio via CF AI Gateway (gw3)",
       "options": {
         "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/gw3/compat",
-        "apiKey": "{env:GEMINI_API_KEY_3}",
+        "apiKey": "{{KEY_3}}",
         "headers": {
-          "cf-aig-authorization": "Bearer {env:CF_AIG_TOKEN_GW3}"
+          "cf-aig-authorization": "Bearer {{TOKEN_GW3}}"
         }
       },
       "models": {
