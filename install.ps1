@@ -9,6 +9,8 @@ param(
     [string]$RepoRoot = $PSScriptRoot,
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode"
 )
+if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
 
 $ErrorActionPreference = "Stop"
 

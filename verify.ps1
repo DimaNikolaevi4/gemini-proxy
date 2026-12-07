@@ -8,6 +8,8 @@ param(
     [string]$RepoRoot = $PSScriptRoot,
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode"
 )
+if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
 $ErrorActionPreference = "Continue"
 $fail = 0
 
@@ -37,7 +39,7 @@ foreach ($f in 'opencode.json','rate-limit-fallback.json') {
 $oc = Get-Command opencode -ErrorAction SilentlyContinue
 if (-not $oc) {
     $fallback = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe"
-    if (Test-Path $fallback) { $oc = @{ Source = $fallback } }
+    if (Test-Path $fallback) { $oc = [pscustomobject]@{ Source = $fallback } }
 }
 Check "opencode in PATH" ($null -ne $oc) "($($oc.Source))"
 
