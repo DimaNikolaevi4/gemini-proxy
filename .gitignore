@@ -1,0 +1,6 @@
+﻿local/
+Gemini.txt
+*.bak-*
+models-status.json
+node_modules/
+.wrangler/
