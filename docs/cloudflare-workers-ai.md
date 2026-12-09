@@ -18,7 +18,7 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 
 ```jsonc
 "providers": {
-  "cloudflare": {
+  "cf-workers": {
     "name": "Cloudflare Workers AI",
     "package": "@opencode/ai/providers/openai-compatible",
     "settings": {
@@ -42,6 +42,11 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 `E:\github\secrets\ai.txt` (вне git). В файл токен пишется без кавычек: если в
 `CLOUDFLARE_API_TOKEN` он сохранён как `"cfut_…"`, обрежь кавычки по краям.
 
+**id провайдера — `cf-workers`, не `cloudflare`.** `cloudflare` — встроенный
+провайдер OpenCode: он перекрывает блок `providers.cloudflare`, игнорирует
+`settings` и отвечает `Authentication error`, хотя токен рабочий. Проверено
+09.12.2026 на OpenCode 2.4.6: с id `cf-workers` тот же конфиг отвечает `pong`.
+
 **Важно: аккаунт Workers AI обычно другой, чем у AI Gateway.** У AI Gateway в
 baseURL стоит аккаунт `43b8d9…`, а токен `cfut_…` выпущен в аккаунте
 `07277dbc…`. Поэтому в `local/secrets.txt` есть отдельное поле `CF_ACCOUNT_ID`
@@ -49,7 +54,7 @@ baseURL стоит аккаунт `43b8d9…`, а токен `cfut_…` выпу
 API отвечает `401 Authentication error`, хотя сам токен рабочий. Account ID — не
 секрет: он есть в конфиге и в URL панели Cloudflare.
 
-Вызов в OpenCode: `cloudflare/glm-4.7-flash` (префикс — id провайдера,
+Вызов в OpenCode: `cf-workers/glm-4.7-flash` (префикс — id провайдера,
 суффикс — ключ из `models`).
 
 ## Проверенный статус моделей
@@ -62,7 +67,7 @@ API отвечает `401 Authentication error`, хотя сам токен ра
 | `gpt-oss-20b` | `@cf/openai/gpt-oss-20b` | 200 | да |
 | `gemma-4-26b-a4b-it` | `@cf/google/gemma-4-26b-a4b-it` | 200 | да |
 
-Прогон через сам OpenCode: `opencode run -m cloudflare/glm-4.7-flash "Reply with the single word: pong"` → `Ping`.
+Прогон через сам OpenCode: `opencode run -m cf-workers/glm-4.7-flash "Reply with the single word: pong"` → `Ping`.
 
 Каталог аккаунта отдаёт 52 модели (`/client/v4/accounts/<id>/ai/models/search`),
 но большинство — картинки, эмбеддинги, распознавание речи.
@@ -148,7 +153,7 @@ HTTP-код, ответ модели и число нейронов, отдел�
 звеном, чтобы при исчерпании всех ключей Gemini сессия уходила на Workers AI:
 
 ```json
-{ "providerID": "cloudflare", "modelID": "glm-4.7-flash" }
+{ "providerID": "cf-workers", "modelID": "glm-4.7-flash" }
 ```
 
 Дописать в `~/.config/opencode/rate-limit-fallback.json` → `fallbackModels`,

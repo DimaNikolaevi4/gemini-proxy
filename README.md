@@ -14,7 +14,7 @@ Workers AI, GigaChat (Сбер) и OpenCode Go.
 | :--- | :--- | :--- | :--- |
 | **Gemini** через Cloudflare AI Gateway | `gemini-gw`, `gemini-gw2`, `gemini-gw3` | 3 ключа × 2 модели, ~3000 запросов в сутки, обход блокировки из РФ | `local/key1-3.txt`, `local/token1-3.txt` (из `E:\github\secrets\gemini.txt`, строки 1/10/19) |
 | **Gemini нативно** через тот же шлюз | `gemini-native` | 2 модели на ключе key1; прямой `generateContent`, надёжнее с инструментами (thought_signature) | `local/key1.txt`, `local/token1.txt` |
-| **Cloudflare Workers AI** | `cloudflare` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `local/cf-workers-ai-token.txt` (из env `CLOUDFLARE_API_TOKEN`); аккаунт — `CF_ACCOUNT_ID` в `secrets.txt` |
+| **Cloudflare Workers AI** | `cf-workers` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `local/cf-workers-ai-token.txt` (из env `CLOUDFLARE_API_TOKEN`); аккаунт — `CF_ACCOUNT_ID` в `secrets.txt` |
 | **GigaChat (Сбер)** | `gigachat` (через локальный прокси) | российский API, модели GigaChat-3 / GigaChat-2 | `local/gigachat.env` (из `E:\github\secrets\gigachat.txt`) |
 | **OpenCode Go** | `opencode` | подписка OpenCode, модели `opencode/<id>`, оплата по подписке | аккаунт OpenCode, вход через `/connect` |
 

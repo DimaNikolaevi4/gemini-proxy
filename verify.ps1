@@ -76,15 +76,15 @@ if ($valid) {
     Check "default model $rootModel" $rootOk
 
     # Cloudflare Workers AI: свой аккаунт и токен в файле
-    if ($cfg.providers.cloudflare) {
-        $cf = $cfg.providers.cloudflare
+    if ($cfg.providers.'cf-workers') {
+        $cf = $cfg.providers.'cf-workers'
         $cfKeyOk = $false
         if ($cf.settings.apiKey -match '^\{file:(.+)\}$') { $cfKeyOk = Test-Path $matches[1] }
         $cfOk = $cf.package -eq '@opencode/ai/providers/openai-compatible' `
                 -and $cf.settings.baseURL -match '/ai/v1$' `
                 -and $cfKeyOk `
                 -and @($cf.models.PSObject.Properties.Name).Count -gt 0
-        Check "provider cloudflare" $cfOk "(account=$($cf.settings.baseURL -replace '.*/accounts/([0-9a-f]+)/.*','$1'), models=$(@($cf.models.PSObject.Properties.Name).Count), keyFile=$cfKeyOk)"
+        Check "provider cf-workers" $cfOk "(account=$($cf.settings.baseURL -replace '.*/accounts/([0-9a-f]+)/.*','$1'), models=$(@($cf.models.PSObject.Properties.Name).Count), keyFile=$cfKeyOk)"
     }
 }
 

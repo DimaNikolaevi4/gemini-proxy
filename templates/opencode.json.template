@@ -81,7 +81,7 @@
         }
       }
     },
-    "cloudflare": {
+    "cf-workers": {
       "name": "Cloudflare Workers AI",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {

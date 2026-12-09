@@ -56,7 +56,7 @@
    Ожидаемо: `RESULT: OK` и три `gateway … HTTP=200`. Если 401 — токен шлюза
    не тот или в файле BOM; если 429 — квота ключа исчерпана, проверить другой.
 
-4. **Добавить Cloudflare Workers AI.** Провайдер `cloudflare` прописан в
+4. **Добавить Cloudflare Workers AI.** Провайдер `cf-workers` прописан в
    `templates/opencode.json.template` не полностью: шаблон управляет только
    Gemini. Добавьте в `~/.config/opencode/opencode.json` блок из
    `templates/opencode.example.jsonc` (раздел `cloudflare`), подставив свой
@@ -90,7 +90,7 @@
 
    ```powershell
    opencode run -m gemini-gw/google-ai-studio/gemini-flash-lite-latest "Reply with the single word: pong"
-   opencode run -m cloudflare/glm-4.7-flash "Reply with the single word: pong"
+   opencode run -m cf-workers/glm-4.7-flash "Reply with the single word: pong"
    opencode run -m gigachat/GigaChat-3-Lightning "Reply with the single word: pong"
    ```
 
@@ -111,5 +111,5 @@
 - [ ] `check_gigachat.py` → `RESULT: OK`
 - [ ] `node gigachat/proxy.mjs` → `/health` отвечает `{"ok":true}`
 - [ ] `curl.exe http://127.0.0.1:18081/v1/models` отдаёт список моделей
-- [ ] в OpenCode `/models` видно `gemini-gw/*`, `cloudflare/*`, `gigachat/*`
+- [ ] в OpenCode `/models` видно `gemini-gw/*`, `cf-workers/*`, `gigachat/*`
 - [ ] `opencode run` отвечает на каждой из трёх моделей

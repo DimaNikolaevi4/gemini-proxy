@@ -4,7 +4,7 @@
   Проверяет Cloudflare Workers AI: модели из конфига OpenCode, план аккаунта, расход нейронов.
 
 .DESCRIPTION
-  Читает провайдер `cloudflare` из ~/.config/opencode/opencode.json, дёргает
+  Читает провайдер `cf-workers` из ~/.config/opencode/opencode.json, дёргает
   каждую объявленную модель коротким запросом и печатает HTTP-код, ответ и
   количество нейронов. Отдельно проверяет модели, которые требуют Workers Paid
   (403 = платная модель на free-плане).
@@ -14,7 +14,7 @@
 [CmdletBinding()]
 param(
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
-    [string]$ProviderId = "cloudflare",
+    [string]$ProviderId = "cf-workers",
     [int]$MaxTokens = 200
 )
 $ErrorActionPreference = "Stop"
