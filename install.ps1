@@ -110,6 +110,13 @@ $content = $content -replace '\{\{ACCOUNT_ID\}\}', $secrets['ACCOUNT_ID']
 $content = $content -replace '\{\{REPO_ROOT\}\}', $repoRootNorm
 $patch = $content | ConvertFrom-Json
 
+# policies объединяем по action+resource, чтобы не затереть чужие правила
+$patchPolicies = @()
+if ($patch.PSObject.Properties['policies']) {
+    $patchPolicies = @($patch.policies)
+    $patch.PSObject.Properties.Remove('policies')
+}
+
 $cfgPath = Join-Path $OpenCodeConfigDir "opencode.json"
 if (Test-Path $cfgPath) {
     $bak = "$cfgPath.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
@@ -123,6 +130,24 @@ if (Test-Path $cfgPath) {
         $patch.PSObject.Properties.Remove('model')
     }
     Merge-Json $base $patch
+    # провайдеры из шаблона управляются репозиторием: список моделей синхронизируем,
+    # чтобы убранные из шаблона модели не оставались в панели
+    foreach ($provId in @($patch.providers.PSObject.Properties.Name)) {
+        if ($base.providers.PSObject.Properties[$provId]) {
+            $base.providers.$provId | Add-Member -NotePropertyName 'models' `
+                -NotePropertyValue $patch.providers.$provId.models -Force
+        }
+    }
+    if ($patchPolicies.Count -gt 0) {
+        $merged = @()
+        if ($base.PSObject.Properties['policies']) { $merged = @($base.policies) }
+        foreach ($p in $patchPolicies) {
+            $dup = $merged | Where-Object { $_.action -eq $p.action -and $_.resource -eq $p.resource }
+            if (-not $dup) { $merged = @($merged) + @($p) }
+        }
+        if ($base.PSObject.Properties['policies']) { $base.policies = $merged }
+        else { $base | Add-Member -NotePropertyName 'policies' -NotePropertyValue $merged }
+    }
     Write-TextNoBom $cfgPath ($base | ConvertTo-Json -Depth 20)
     Ok "opencode.json обновлён (провайдеры gemini-gw* добавлены, остальное сохранено)"
 } else {

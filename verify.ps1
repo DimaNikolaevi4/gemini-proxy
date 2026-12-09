@@ -60,8 +60,19 @@ if ($valid) {
               -and $p.settings.baseURL -match '/compat$' `
               -and $p.settings.apiKey -match '\{file:.*key\d\.txt\}' `
               -and $p.headers.'cf-aig-authorization' -match '\{file:.*token\d\.txt\}'
-        Check "provider $id" $ok "(package=$($p.package))"
+        Check "provider $id" $ok "(package=$($p.package), models=$(@($p.models.PSObject.Properties.Name).Count))"
     }
+
+    # модель по умолчанию должна существовать в конфиге
+    $rootModel = $cfg.model
+    $rootOk = $false
+    if ($rootModel -match '^([^/]+)/(.+)$') {
+        $rootProv = $matches[1]
+        $rootId = $matches[2]
+        $rootOk = $null -ne $cfg.providers.$rootProv -and `
+                  $null -ne $cfg.providers.$rootProv.models.PSObject.Properties[$rootId]
+    }
+    Check "default model $rootModel" $rootOk
 }
 
 # 3. Фактический ответ шлюзов в формате OpenAI (как ходит OpenCode)
@@ -123,9 +134,12 @@ if ($hasFallbackPlugin) {
 
     if ($fbValid) {
         $chain = @($fb.fallbackModels)
-        $unknown = @($chain | Where-Object { $null -eq $cfg.providers.($_.providerID) })
+        $unknown = @($chain | Where-Object {
+            $p = $cfg.providers.($_.providerID)
+            $null -eq $p -or $null -eq $p.models.PSObject.Properties[$_.modelID]
+        })
         Check "fallback chain ($($chain.Count) links)" ($chain.Count -gt 0 -and $unknown.Count -eq 0) `
-            "(unknown providers: $($unknown.Count))"
+            "(unknown links: $($unknown.Count))"
     }
 
     # Реально загруженная сборка: V1 в V2 не работает, нужен dist/v2.js

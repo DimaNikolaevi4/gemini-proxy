@@ -9,9 +9,6 @@
     { "providerID": "gemini-gw3", "modelID": "google-ai-studio/gemini-flash-lite-latest" },
     { "providerID": "gemini-gw",  "modelID": "google-ai-studio/gemini-3.5-flash-lite" },
     { "providerID": "gemini-gw2", "modelID": "google-ai-studio/gemini-3.5-flash-lite" },
-    { "providerID": "gemini-gw3", "modelID": "google-ai-studio/gemini-3.5-flash-lite" },
-    { "providerID": "gemini-gw",  "modelID": "google-ai-studio/gemini-3.5-flash" },
-    { "providerID": "gemini-gw2", "modelID": "google-ai-studio/gemini-3.5-flash" },
-    { "providerID": "gemini-gw3", "modelID": "google-ai-studio/gemini-3.5-flash" }
+    { "providerID": "gemini-gw3", "modelID": "google-ai-studio/gemini-3.5-flash-lite" }
   ]
 }
