@@ -29,7 +29,7 @@ if (-not $prov) { Write-Host "FAIL: провайдер '$ProviderId' не най
 $base = $prov.settings.baseURL
 $key = $prov.settings.apiKey
 if (-not $base -or -not $key) { Write-Host "FAIL: нет baseURL или apiKey у провайдера" -ForegroundColor Red; exit 1 }
-if ($base -match '\{file:([^}]+)\}') {
+if ($key -match '\{file:([^}]+)\}') {
     $file = $matches[1]
     if (Test-Path $file) { $key = ([IO.File]::ReadAllText($file)).Trim() }
     else { Write-Host "FAIL: не найден файл с ключом $file" -ForegroundColor Red; exit 1 }

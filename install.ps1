@@ -79,7 +79,9 @@ $secrets = @{}
 foreach ($k in 'KEY_1','KEY_2','KEY_3','TOKEN_DEFAULT','TOKEN_GW2','TOKEN_GW3','ACCOUNT_ID') {
     if (-not $secrets[$k]) { Fail "В local/secrets.txt отсутствует $k" }
 }
-Ok "secrets.txt прочитан, 7 полей"
+# Workers AI может жить в другом аккаунте Cloudflare, чем AI Gateway
+$cfAccountId = if ($secrets['CF_ACCOUNT_ID']) { $secrets['CF_ACCOUNT_ID'] } else { $secrets['ACCOUNT_ID'] }
+Ok "secrets.txt прочитан, 7 обязательных полей (CF_ACCOUNT_ID: $(if ($secrets['CF_ACCOUNT_ID']) { 'свой' } else { 'взят из ACCOUNT_ID' }))"
 
 # 2. Ключи и токены в local/ без BOM ({file:...} читает файл целиком)
 $fileMap = [ordered]@{
@@ -106,6 +108,7 @@ if (-not (Test-Path $OpenCodeConfigDir)) { New-Item -ItemType Directory -Path $O
 $repoRootNorm = ($RepoRoot -replace '\\','/')
 $content = [IO.File]::ReadAllText((Join-Path $RepoRoot "templates\opencode.json.template"), [Text.Encoding]::UTF8)
 $content = $content -replace '\{\{ACCOUNT_ID\}\}', $secrets['ACCOUNT_ID']
+$content = $content -replace '\{\{CF_ACCOUNT_ID\}\}', $cfAccountId
 $content = $content -replace '\{\{REPO_ROOT\}\}', $repoRootNorm
 $patch = $content | ConvertFrom-Json
 

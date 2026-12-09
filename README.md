@@ -13,7 +13,7 @@ Workers AI, GigaChat (Сбер) и OpenCode Go.
 | Канал | Провайдер в OpenCode | Что даёт | Где ключ |
 | :--- | :--- | :--- | :--- |
 | **Gemini** через Cloudflare AI Gateway | `gemini-gw`, `gemini-gw2`, `gemini-gw3` | 3 ключа × 2 модели, ~3000 запросов в сутки, обход блокировки из РФ | `local/key1-3.txt`, `local/token1-3.txt` (из `E:\github\secrets\gemini.txt`, строки 1/10/19) |
-| **Cloudflare Workers AI** | `cloudflare` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `cfut_…` токен в конфиге или `local/cf-workers-ai-token.txt` |
+| **Cloudflare Workers AI** | `cloudflare` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `local/cf-workers-ai-token.txt` (из env `CLOUDFLARE_API_TOKEN`); аккаунт — `CF_ACCOUNT_ID` в `secrets.txt` |
 | **GigaChat (Сбер)** | `gigachat` (через локальный прокси) | российский API, модели GigaChat-3 / GigaChat-2 | `local/gigachat.env` (из `E:\github\secrets\gigachat.txt`) |
 | **OpenCode Go** | `opencode` | подписка OpenCode, модели `opencode/<id>`, оплата по подписке | аккаунт OpenCode, вход через `/connect` |
 
@@ -40,7 +40,10 @@ cd E:\github\opencode-setup
 
 # 1. Ключи Gemini и токены шлюзов
 copy templates\secrets.example.txt local\secrets.txt
-notepad local\secrets.txt          # заполнить 7 полей
+notepad local\secrets.txt          # 7 обязательных полей + CF_ACCOUNT_ID
+
+# токен Workers AI — одна строка cfut_… без перевода строки
+[IO.File]::WriteAllText("$PWD\local\cf-workers-ai-token.txt", $env:CLOUDFLARE_API_TOKEN, (New-Object System.Text.UTF8Encoding $false))
 
 # 2. Конфиг OpenCode: провайдеры gemini-gw* + политика на отключение google
 powershell -ExecutionPolicy Bypass -File .\install.ps1

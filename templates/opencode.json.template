@@ -61,6 +61,36 @@
           "name": "3.5 Flash Lite — ключ 3 (запас)"
         }
       }
+    },
+    "cloudflare": {
+      "name": "Cloudflare Workers AI",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.cloudflare.com/client/v4/accounts/{{CF_ACCOUNT_ID}}/ai/v1",
+        "apiKey": "{file:{{REPO_ROOT}}/local/cf-workers-ai-token.txt}"
+      },
+      "models": {
+        "glm-4.7-flash": {
+          "name": "GLM 4.7 Flash (Cloudflare)",
+          "modelID": "@cf/zai-org/glm-4.7-flash"
+        },
+        "llama-3.3-70b-fast": {
+          "name": "Llama 3.3 70B Fast (Cloudflare)",
+          "modelID": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+        },
+        "gpt-oss-120b": {
+          "name": "GPT OSS 120B (Cloudflare)",
+          "modelID": "@cf/openai/gpt-oss-120b"
+        },
+        "gpt-oss-20b": {
+          "name": "GPT OSS 20B (Cloudflare)",
+          "modelID": "@cf/openai/gpt-oss-20b"
+        },
+        "gemma-4-26b-a4b-it": {
+          "name": "Gemma 4 26B A4B IT (Cloudflare)",
+          "modelID": "@cf/google/gemma-4-26b-a4b-it"
+        }
+      }
     }
   }
 }

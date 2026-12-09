@@ -22,8 +22,8 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
     "name": "Cloudflare Workers AI",
     "package": "@opencode/ai/providers/openai-compatible",
     "settings": {
-      "baseURL": "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1",
-      "apiKey": "cfut_..."          // Workers AI API token
+      "baseURL": "https://api.cloudflare.com/client/v4/accounts/<CF_ACCOUNT_ID>/ai/v1",
+      "apiKey": "{file:E:/github/opencode-setup/local/cf-workers-ai-token.txt}"
     },
     "models": {
       "glm-4.7-flash":       { "name": "GLM 4.7 Flash (Cloudflare)", "modelID": "@cf/zai-org/glm-4.7-flash" },
@@ -36,12 +36,17 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 }
 ```
 
-Ключ лежит прямо в конфиге (в отличие от Gemini, где `{file:...}`). Если нужно
-так же вынести в файл: положить токен в `local/cf-workers-ai-token.txt` и
-заменить `apiKey` на `{file:E:/github/opencode-setup/local/cf-workers-ai-token.txt}`.
+Токен лежит в `local/cf-workers-ai-token.txt` (UTF-8 без BOM, в `.gitignore`) и
+подставляется в `apiKey` через `{file:...}` — так же, как ключи Gemini. Токен
+вида `cfut_…` берётся из переменной окружения `CLOUDFLARE_API_TOKEN` или из
+`E:\github\secrets\ai.txt` (вне git).
 
-Сам токен вида `cfut_…` хранится в `E:\github\secrets\ai.txt` (вне git). Account ID
-— не секрет, он есть в конфиге и в URL панели Cloudflare.
+**Важно: аккаунт Workers AI обычно другой, чем у AI Gateway.** У AI Gateway в
+baseURL стоит аккаунт `43b8d9…`, а токен `cfut_…` выпущен в аккаунте
+`07277dbc…`. Поэтому в `local/secrets.txt` есть отдельное поле `CF_ACCOUNT_ID`
+(если его нет — `install.ps1` подставит `ACCOUNT_ID`). Если перепутать аккаунты,
+API отвечает `401 Authentication error`, хотя сам токен рабочий. Account ID — не
+секрет: он есть в конфиге и в URL панели Cloudflare.
 
 Вызов в OpenCode: `cloudflare/glm-4.7-flash` (префикс — id провайдера,
 суффикс — ключ из `models`).
