@@ -42,8 +42,8 @@ cd E:\github\opencode-setup
 copy templates\secrets.example.txt local\secrets.txt
 notepad local\secrets.txt          # 7 обязательных полей + CF_ACCOUNT_ID
 
-# токен Workers AI — одна строка cfut_… без перевода строки
-[IO.File]::WriteAllText("$PWD\local\cf-workers-ai-token.txt", $env:CLOUDFLARE_API_TOKEN, (New-Object System.Text.UTF8Encoding $false))
+# токен Workers AI — одна строка cfut_… без перевода строки и без кавычек
+[IO.File]::WriteAllText("$PWD\local\cf-workers-ai-token.txt", $env:CLOUDFLARE_API_TOKEN.Trim().Trim('"'), (New-Object System.Text.UTF8Encoding $false))
 
 # 2. Конфиг OpenCode: провайдеры gemini-gw* + политика на отключение google
 powershell -ExecutionPolicy Bypass -File .\install.ps1

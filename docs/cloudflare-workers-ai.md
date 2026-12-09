@@ -39,7 +39,8 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 Токен лежит в `local/cf-workers-ai-token.txt` (UTF-8 без BOM, в `.gitignore`) и
 подставляется в `apiKey` через `{file:...}` — так же, как ключи Gemini. Токен
 вида `cfut_…` берётся из переменной окружения `CLOUDFLARE_API_TOKEN` или из
-`E:\github\secrets\ai.txt` (вне git).
+`E:\github\secrets\ai.txt` (вне git). В файл токен пишется без кавычек: если в
+`CLOUDFLARE_API_TOKEN` он сохранён как `"cfut_…"`, обрежь кавычки по краям.
 
 **Важно: аккаунт Workers AI обычно другой, чем у AI Gateway.** У AI Gateway в
 baseURL стоит аккаунт `43b8d9…`, а токен `cfut_…` выпущен в аккаунте
