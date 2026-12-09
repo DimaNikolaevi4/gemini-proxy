@@ -17,6 +17,7 @@
   (`package: @opencode/ai/providers/openai-compatible`, endpoint `.../<gateway>/compat`).
 - **Скрипты:** `install.ps1` (установка), `verify.ps1` (проверка),
   `test-fallback.ps1` (автотест переключения при 429),
+  `update-plugin.ps1` (безопасное обновление плагина),
   `quota-check.ps1` (статус моделей по шлюзам → `models-status.json`).
 - **Fallback при 429:** `@azumag/opencode-rate-limit-fallback@2.1.1`
   (V2-сборка) + `rate-limit-fallback.json`, включается `install.ps1 -EnableFallback`.
@@ -61,7 +62,8 @@ OpenCode V2 подставляет содержимое файла в конфи
 4. `powershell -ExecutionPolicy Bypass -File .\verify.ps1` → `RESULT: OK`.
 5. Fallback (необязательно): `.\install.ps1 -EnableFallback` — подключает плагин
    и цепочку `gemini-gw → gw2 → gw3`. Версия плагина —
-   `-FallbackPluginVersion` (по умолчанию `2.1.1`, сборка `opencode-v2`).
+   `-FallbackPluginVersion` (по умолчанию `2.1.1`, сборка `opencode-v2`),
+   пауза после исчерпания цепочки — `-CooldownMinutes` (по умолчанию 15).
 6. `powershell -ExecutionPolicy Bypass -File .\test-fallback.ps1` — автотест
    переключения: поднимает mock-провайдер с 429 и проверяет, что ответ пришёл
    уже с Gemini. Конфиги восстанавливает сам.
@@ -96,6 +98,27 @@ OpenCode V2 подставляет содержимое файла в конфи
 приходит новый пользовательский промпт. Настройки: `fallbackMode` (`cycle`),
 `cooldownMs`, `otherModels` (`ignore` — не трогать модели вне цепочки).
 
+### Пауза после исчерпания цепочки
+
+`cooldownMs` — **15 минут** (по умолчанию с 09.12.2026; флаг `-CooldownMinutes`).
+Плагин удваивает паузу при каждом новом исчерпании: 15 → 30 → 60 мин, дальше
+потолок 1 час. Раньше стоял час сразу, то есть после первого исчерпания сессия
+простаивала час.
+
+Изменение `cooldownMs` действует без переустановки: `install.ps1 -EnableFallback
+-CooldownMinutes 5`. Существующее значение сохраняется, если флаг не указан.
+
+### Сколько стоит перебор цепочки
+
+Каждое звено — один запрос. 429 квоту не списывает (Google отклоняет запрос),
+так что перебор не «сжигает» лимит, а только тратит время: до 9 отклонённых
+запросов за проход. При исчерпанной дневной квоте повтор раз в 15 минут даёт
+до ~35 проходов в сутки — это отклонения, а не расход.
+
+Если это мешает, цепочку можно сократить: оставить только `flash-lite` по трём
+шлюзам, убрав `3.5-flash` (~20 RPD на ключ). Правка — в
+`~/.config/opencode/rate-limit-fallback.json`, поле `fallbackModels`.
+
 Проверено 09.12.2026: mock-провайдер отдавал 429, OpenCode показал
 `retrying (attempt 2)`, сессия переключилась на `gemini-gw` и ответила.
 
@@ -103,10 +126,20 @@ OpenCode V2 подставляет содержимое файла в конфи
 `localhost`, `opencode run --standalone`, конфиги восстанавливаются в `finally`).
 Скрипт печатает число запросов к mock, код выхода и признак ответа.
 
-Обновить плагин: `npm view @azumag/opencode-rate-limit-fallback dist-tags`
-(нужен тег `opencode-v2`), затем
-`.\install.ps1 -EnableFallback -FallbackPluginVersion <версия>`.
-После обновления — `.\verify.ps1` и `.\test-fallback.ps1`.
+### Обновление плагина
+
+`.\update-plugin.ps1` — один шаг, всё под контролем:
+
+1. читает `dist-tags` пакета и берёт версию **только** из `opencode-v2`;
+2. если она уже стоит — выходит с «уже актуально» (`-Force` — переустановить);
+3. делает бэкап конфигов, ставит версию через `install.ps1`;
+4. прогоняет `test-fallback.ps1` (заодно OpenCode скачивает новую сборку) и
+   `verify.ps1 -SkipNetwork`;
+5. при провале любого шага возвращает оба конфига к прежним.
+
+`latest` (1.70.11) — V1-ветка, скрипт её не использует. Быстрый вариант без
+автотеста: `.\update-plugin.ps1 -SkipTest`.
+Проверено 09.12.2026: откат при сломанном шаблоне вернул конфиги байт в байт.
 
 ## Известные transient-проблемы
 

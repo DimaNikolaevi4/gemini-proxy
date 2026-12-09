@@ -1,8 +1,8 @@
-﻿{
+{
   "enabled": true,
   "fallbackMode": "cycle",
   "otherModels": "ignore",
-  "cooldownMs": 3600000,
+  "cooldownMs": 900000,
   "fallbackModels": [
     { "providerID": "gemini-gw",  "modelID": "google-ai-studio/gemini-flash-lite-latest" },
     { "providerID": "gemini-gw2", "modelID": "google-ai-studio/gemini-flash-lite-latest" },

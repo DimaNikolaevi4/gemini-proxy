@@ -22,6 +22,11 @@
 .PARAMETER FallbackPluginVersion
   Версия fallback-плагина. Нужна сборка из ветки opencode-v2: 1.x работает
   только с V1 API плагинов.
+
+.PARAMETER CooldownMinutes
+  Пауза перед повтором после исчерпания всей цепочки, минуты. 0 (по умолчанию) —
+  взять из существующего rate-limit-fallback.json, а если файла нет — 15.
+  Дальше плагин удваивает паузу при каждом новом исчерпании (потолок — 1 час).
 #>
 [CmdletBinding()]
 param(
@@ -29,7 +34,8 @@ param(
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
     [switch]$SetDefaultModel,
     [switch]$EnableFallback,
-    [string]$FallbackPluginVersion = '2.1.1'
+    [string]$FallbackPluginVersion = '2.1.1',
+    [int]$CooldownMinutes = 0
 )
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
@@ -143,14 +149,47 @@ if ($EnableFallback) {
     if ($names -notcontains '@azumag/opencode-rate-limit-fallback') {
         $existing = @($existing) + $pluginId
     }
+    else {
+        # пакет уже объявлен — заменяем запись, чтобы обновилась версия
+        $existing = @($existing | ForEach-Object {
+            $name = if ($_ -is [string]) {
+                $s = $_.Trim(); $i = $s.LastIndexOf('@')
+                if ($i -gt 0) { $s.Substring(0, $i) } else { $s }
+            }
+            elseif ($_.package) { $_.package }
+            else { '' }
+            if ($name -eq '@azumag/opencode-rate-limit-fallback') { $pluginId } else { $_ }
+        })
+    }
     if ($base.PSObject.Properties['plugins']) { $base.plugins = $existing }
     else { $base | Add-Member -NotePropertyName 'plugins' -NotePropertyValue $existing }
     Write-TextNoBom $cfgPath ($base | ConvertTo-Json -Depth 20)
     Ok "плагин fallback подключён: $pluginId"
 
-    $fb = [IO.File]::ReadAllText((Join-Path $RepoRoot "templates\rate-limit-fallback.json.template"), [Text.Encoding]::UTF8)
-    Write-TextNoBom (Join-Path $OpenCodeConfigDir "rate-limit-fallback.json") $fb
-    Ok "rate-limit-fallback.json записан (9 звеньев, cycle)"
+    # цепочка: шаблон как основа, но настройки из существующего файла не теряем
+    $fbPath = Join-Path $OpenCodeConfigDir "rate-limit-fallback.json"
+    $fb = [IO.File]::ReadAllText((Join-Path $RepoRoot "templates\rate-limit-fallback.json.template"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $oldCooldown = $null
+    if (Test-Path $fbPath) {
+        try {
+            $old = [IO.File]::ReadAllText($fbPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            if ($old.PSObject.Properties['cooldownMs']) { $oldCooldown = [int]$old.cooldownMs }
+        }
+        catch { }
+    }
+    if ($CooldownMinutes -gt 0) {
+        $cooldownMs = $CooldownMinutes * 60000
+    }
+    elseif ($null -ne $oldCooldown) {
+        $cooldownMs = $oldCooldown
+    }
+    else {
+        $cooldownMs = 15 * 60000
+    }
+    if ($fb.PSObject.Properties['cooldownMs']) { $fb.cooldownMs = $cooldownMs }
+    else { $fb | Add-Member -NotePropertyName 'cooldownMs' -NotePropertyValue $cooldownMs }
+    Write-TextNoBom $fbPath ($fb | ConvertTo-Json -Depth 10)
+    Ok "rate-limit-fallback.json записан (9 звеньев, cycle, cooldown $([math]::Round($cooldownMs/60000)) мин)"
 }
 
 # 4. Валидация JSON
