@@ -173,6 +173,52 @@ OpenCode V2 подставляет содержимое файла в конфи
 автотеста: `.\update-plugin.ps1 -SkipTest`.
 Проверено 09.12.2026: откат при сломанном шаблоне вернул конфиги байт в байт.
 
+## Нативный канал Gemini: подписи мыслей (thought_signature)
+
+Gemini 3 требует, чтобы у каждого вызова инструмента в отправляемой истории был
+`thoughtSignature`. Через OpenAI-совместимый эндпоинт подпись приходит в
+`tool_calls[].extra_content.google.thought_signature`. Если её нет, Google
+отвечает `400 INVALID_ARGUMENT`:
+
+```
+Function call is missing a thought_signature in functionCall parts... Additional
+data, function call `default_api:shell` , position 2.
+```
+
+Проверено 09.12.2026 на OpenCode 2.4.6: в чистой сессии Gemini подписи
+сохраняются (в том числе через `gemini-gw*`), ошибка появляется, когда в истории
+уже есть вызовы инструментов от другой модели — например, переключили модель
+посреди сессии или сессия начиналась на DeepSeek/Cloudflare. Позиция в ошибке —
+номер такой части в запросе.
+
+Что делать:
+
+1. **Не смешивать модели в одной сессии с инструментами.** Перед переходом на
+   Gemini начинать новую сессию.
+2. Fallback-цепочку держать внутри Gemini (`gemini-gw` → `gm2` → `gw3`): после
+   переключения на другой провайдер история потеряет подписи.
+3. Для Gemini есть нативный канал без OpenAI-трансляции — провайдер
+   `gemini-native` (`package: @opencode/ai/providers/google`, baseURL
+   `.../google-ai-studio/v1beta` через тот же AI Gateway). Он ходит в
+   `generateContent`/`streamGenerateContent` напрямую, как Google SDK, и
+   проверен на цепочке из двух вызовов `shell`.
+
+```jsonc
+"gemini-native": {
+  "package": "@opencode/ai/providers/google",
+  "settings": {
+    "baseURL": "https://gateway.ai.cloudflare.com/v1/<ACCOUNT_ID>/default/google-ai-studio/v1beta",
+    "apiKey": "{file:.../local/key1.txt}"
+  },
+  "headers": { "cf-aig-authorization": "Bearer {file:.../local/token1.txt}" },
+  "models": { "gemini-flash-lite-latest": {}, "gemini-3.5-flash-lite": {} }
+}
+```
+
+Квота та же (ключ `key1`), но канал не зависит от корректности compat-слоя.
+`gemini-2.5-*` на этом шлюзе отдают 404 — использовать `gemini-3.5-flash-lite`
+или `gemini-flash-lite-latest`.
+
 ## Собственный воркер (необязательно)
 
 `worker/worker.js` — обратный прокси Gemini API для Cloudflare Workers:

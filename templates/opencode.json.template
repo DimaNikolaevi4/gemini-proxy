@@ -62,6 +62,25 @@
         }
       }
     },
+    "gemini-native": {
+      "name": "Google AI Studio native via CF AI Gateway",
+      "package": "@opencode/ai/providers/google",
+      "settings": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/{{ACCOUNT_ID}}/default/google-ai-studio/v1beta",
+        "apiKey": "{file:{{REPO_ROOT}}/local/key1.txt}"
+      },
+      "headers": {
+        "cf-aig-authorization": "Bearer {file:{{REPO_ROOT}}/local/token1.txt}"
+      },
+      "models": {
+        "gemini-flash-lite-latest": {
+          "name": "Flash Lite — нативный канал (key1)"
+        },
+        "gemini-3.5-flash-lite": {
+          "name": "3.5 Flash Lite — нативный канал (key1)"
+        }
+      }
+    },
     "cloudflare": {
       "name": "Cloudflare Workers AI",
       "package": "@opencode/ai/providers/openai-compatible",

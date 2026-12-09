@@ -13,6 +13,7 @@ Workers AI, GigaChat (Сбер) и OpenCode Go.
 | Канал | Провайдер в OpenCode | Что даёт | Где ключ |
 | :--- | :--- | :--- | :--- |
 | **Gemini** через Cloudflare AI Gateway | `gemini-gw`, `gemini-gw2`, `gemini-gw3` | 3 ключа × 2 модели, ~3000 запросов в сутки, обход блокировки из РФ | `local/key1-3.txt`, `local/token1-3.txt` (из `E:\github\secrets\gemini.txt`, строки 1/10/19) |
+| **Gemini нативно** через тот же шлюз | `gemini-native` | 2 модели на ключе key1; прямой `generateContent`, надёжнее с инструментами (thought_signature) | `local/key1.txt`, `local/token1.txt` |
 | **Cloudflare Workers AI** | `cloudflare` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `local/cf-workers-ai-token.txt` (из env `CLOUDFLARE_API_TOKEN`); аккаунт — `CF_ACCOUNT_ID` в `secrets.txt` |
 | **GigaChat (Сбер)** | `gigachat` (через локальный прокси) | российский API, модели GigaChat-3 / GigaChat-2 | `local/gigachat.env` (из `E:\github\secrets\gigachat.txt`) |
 | **OpenCode Go** | `opencode` | подписка OpenCode, модели `opencode/<id>`, оплата по подписке | аккаунт OpenCode, вход через `/connect` |
@@ -20,6 +21,12 @@ Workers AI, GigaChat (Сбер) и OpenCode Go.
 Первые два работают автоматически и бесплатно. GigaChat — по требованию, через
 локальный прокси (токен живёт 30 минут, прокси его обновляет). OpenCode Go —
 платная подписка, включается в один шаг через `/connect`.
+
+С инструментами Gemini 3 капризен к истории: каждый прошлый вызов инструмента
+должен нести `thoughtSignature`. Если сессию начинали на другой модели и потом
+переключились на Gemini, приходит `400 Function call is missing a
+thought_signature`. Тогда — новая сессия; для Gemini-сессий удобнее
+`gemini-native` (подробно — `docs/gemini-via-gateway.md`).
 
 Подробно по каждому каналу — в `docs/`:
 
