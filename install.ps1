@@ -16,8 +16,8 @@
   Переключить модель по умолчанию на Gemini. Без флага существующее значение model сохраняется.
 
 .PARAMETER EnableFallback
-  Дополнительно положить rate-limit-fallback.json для старого (V1) плагина.
-  В OpenCode V2 этот пакет не подключается автоматически и может быть несовместим.
+  Подключить плагин @azumag/opencode-rate-limit-fallback@2.1.1 (сборка opencode-v2)
+  и положить rate-limit-fallback.json с цепочкой gemini-gw / gemini-gw2 / gemini-gw3.
 #>
 [CmdletBinding()]
 param(
@@ -120,9 +120,31 @@ if (Test-Path $cfgPath) {
 }
 
 if ($EnableFallback) {
-    $fb = Get-Content (Join-Path $RepoRoot "templates\rate-limit-fallback.json.template") -Raw
+    $pluginId = '@azumag/opencode-rate-limit-fallback@2.1.1'
+    $base = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+
+    $existing = @()
+    if ($base.PSObject.Properties['plugins']) { $existing = @($base.plugins) }
+    $names = @($existing | ForEach-Object {
+        if ($_ -is [string]) {
+            $s = $_.Trim()
+            $i = $s.LastIndexOf('@')
+            if ($i -gt 0) { $s.Substring(0, $i) } else { $s }
+        }
+        elseif ($_.package) { $_.package }
+        else { '' }
+    })
+    if ($names -notcontains '@azumag/opencode-rate-limit-fallback') {
+        $existing = @($existing) + $pluginId
+    }
+    if ($base.PSObject.Properties['plugins']) { $base.plugins = $existing }
+    else { $base | Add-Member -NotePropertyName 'plugins' -NotePropertyValue $existing }
+    Write-TextNoBom $cfgPath ($base | ConvertTo-Json -Depth 20)
+    Ok "плагин fallback подключён: $pluginId"
+
+    $fb = [IO.File]::ReadAllText((Join-Path $RepoRoot "templates\rate-limit-fallback.json.template"), [Text.Encoding]::UTF8)
     Write-TextNoBom (Join-Path $OpenCodeConfigDir "rate-limit-fallback.json") $fb
-    Write-Host "WARN: rate-limit-fallback.json положен, но плагин @azumag/opencode-rate-limit-fallback написан под V1." -ForegroundColor Yellow
+    Ok "rate-limit-fallback.json записан (9 звеньев, cycle)"
 }
 
 # 4. Валидация JSON

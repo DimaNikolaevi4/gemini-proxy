@@ -17,6 +17,8 @@
   (`package: @opencode/ai/providers/openai-compatible`, endpoint `.../<gateway>/compat`).
 - **Скрипты:** `install.ps1` (установка), `verify.ps1` (проверка),
   `quota-check.ps1` (статус моделей по шлюзам → `models-status.json`).
+- **Fallback при 429:** `@azumag/opencode-rate-limit-fallback@2.1.1`
+  (V2-сборка) + `rate-limit-fallback.json`, включается `install.ps1 -EnableFallback`.
 - **`worker.js` + `wrangler.toml`** — необязательный собственный прокси-воркер
   (если нужно ходить в Gemini вообще без AI Gateway).
 
@@ -56,7 +58,9 @@ OpenCode V2 подставляет содержимое файла в конфи
    Модель по умолчанию не меняется, если она уже задана
    (принудительно — флаг `-SetDefaultModel`).
 4. `powershell -ExecutionPolicy Bypass -File .\verify.ps1` → `RESULT: OK`.
-5. В OpenCode: `/models` → группу `Gemini Flash Lite` (`default`, `gw2`, `gw3`).
+5. Fallback (необязательно): `.\install.ps1 -EnableFallback` — подключает плагин
+   и цепочку `gemini-gw → gw2 → gw3`.
+6. В OpenCode: `/models` → группу `Gemini Flash Lite` (`default`, `gw2`, `gw3`).
    Перезапуск не нужен: конфиг подхватывается на лету.
 
 ## Модели
@@ -69,12 +73,24 @@ OpenCode V2 подставляет содержимое файла в конфи
 
 ## Fallback при 429
 
-Плагин `@azumag/opencode-rate-limit-fallback` собран под V1 API плагинов
-(`@opencode-ai/plugin@1.18.16`) и в OpenCode V2 может не загрузиться. По умолчанию
-`install.ps1` его не ставит. Если нужен — `-EnableFallback` положит
-`rate-limit-fallback.json`, но работоспособность надо проверить вручную.
+Плагин `@azumag/opencode-rate-limit-fallback` подключён в V2-сборке
+(`@2.1.1`, dist-tag `opencode-v2`) — версия 1.x собиралась под V1 API плагинов
+и в OpenCode V2 не загружается.
 
-Практичная замена: три провайдера в `/models` и переключение вручную при 429.
+Установка: `install.ps1 -EnableFallback`. Что делает:
+
+- добавляет в `opencode.json` → `plugins: ["@azumag/opencode-rate-limit-fallback@2.1.1"]`;
+- кладёт `~/.config/opencode/rate-limit-fallback.json` с цепочкой
+  `gemini-gw → gemini-gw2 → gemini-gw3` (flash-lite), затем `3.5-flash-lite`,
+  затем `3.5-flash`.
+
+Логика: при ошибке 429/quota плагин переключает модель сессии на следующее
+звено, повторяет запрос через 1 секунду и возвращает исходную модель, когда
+приходит новый пользовательский промпт. Настройки: `fallbackMode` (`cycle`),
+`cooldownMs`, `otherModels` (`ignore` — не трогать модели вне цепочки).
+
+Проверено 09.12.2026: mock-провайдер отдавал 429, OpenCode показал
+`retrying (attempt 2)`, сессия переключилась на `gemini-gw` и ответила.
 
 ## Известные transient-проблемы
 

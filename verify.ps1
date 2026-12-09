@@ -87,7 +87,40 @@ foreach ($g in $gwMap) {
     Check "gateway $($g.gateway) compat" ($http -eq '200') "(HTTP=$http)"
 }
 
-# 4. Вспомогательные скрипты
+# 4. Fallback-плагин (необязателен, но если подключён — проверяем цепочку)
+$cfgPlugins = @()
+if ($valid -and $cfg.PSObject.Properties['plugins']) {
+    $cfgPlugins = @($cfg.plugins | ForEach-Object {
+        if ($_ -is [string]) {
+            $s = $_.Trim()
+            $i = $s.LastIndexOf('@')
+            if ($i -gt 0) { $s.Substring(0, $i) } else { $s }
+        }
+        elseif ($_.package) { $_.package }
+        else { '' }
+    })
+}
+$hasFallbackPlugin = $cfgPlugins -contains '@azumag/opencode-rate-limit-fallback'
+Check "plugin rate-limit-fallback" $hasFallbackPlugin "(declared=$hasFallbackPlugin)"
+
+$fbPath = Join-Path $OpenCodeConfigDir "rate-limit-fallback.json"
+if ($hasFallbackPlugin) {
+    $fbValid = $false
+    $fb = $null
+    if (Test-Path $fbPath) {
+        try { $fb = [IO.File]::ReadAllText($fbPath, [Text.Encoding]::UTF8) | ConvertFrom-Json; $fbValid = $true } catch {}
+    }
+    Check "config rate-limit-fallback.json" $fbValid "($fbPath)"
+
+    if ($fbValid) {
+        $chain = @($fb.fallbackModels)
+        $unknown = @($chain | Where-Object { $null -eq $cfg.providers.($_.providerID) })
+        Check "fallback chain ($($chain.Count) links)" ($chain.Count -gt 0 -and $unknown.Count -eq 0) `
+            "(unknown providers: $($unknown.Count))"
+    }
+}
+
+# 5. Вспомогательные скрипты
 Check "quota-check.ps1" (Test-Path (Join-Path $RepoRoot "quota-check.ps1"))
 
 Write-Host ""
