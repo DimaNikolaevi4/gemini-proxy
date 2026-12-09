@@ -1,3 +1,5 @@
+# Имя воркера в Cloudflare (не имя репозитория). Менять только вместе с
+# перевыпуском домена воркера: адрес будет https://<name>.<sub>.workers.dev.
 name = "gemini-proxy"
 main = "worker.js"
 compatibility_date = "2025-11-01"
