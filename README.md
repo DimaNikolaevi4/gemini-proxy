@@ -1,71 +1,96 @@
-﻿# Gemini Proxy для OpenCode (через Cloudflare AI Gateway)
+﻿# Gemini в OpenCode через Cloudflare AI Gateway
 
 ## Что это
-Обход геоблокировки Gemini API из РФ через Cloudflare AI Gateway.
-Прямой `generativelanguage.googleapis.com` и `*.workers.dev` заблокированы провайдером (DPI/SNI).
 
-## Схема
-OpenCode → AI Gateway (`gateway.ai.cloudflare.com`) → Google AI Studio → ответ.
+Обход геоблокировки Gemini API из РФ. Прямой `generativelanguage.googleapis.com`
+и `*.workers.dev` заблокированы провайдером (DPI/SNI).
 
-## Ключевые компоненты
+Схема: **OpenCode → Cloudflare AI Gateway (`/compat`) → Google AI Studio → ответ**.
+
+Репозиторий хранит конфигурацию и скрипты проверки. Секреты (ключи Gemini,
+токены шлюзов) лежат в `local/` и в git не попадают.
+
+## Компоненты
+
 - **AI Gateway:** account `43b8d91b89ed5dfb5f02f2777ddb1f59`, шлюзы `default`, `gw2`, `gw3`.
-- **OpenCode:** провайдеры `gemini-gw`, `gemini-gw2`, `gemini-gw3` (OpenAI-совместимый endpoint `/compat`), модель по умолчанию `gemini-gw/google-ai-studio/gemini-flash-lite-latest`.
-- **Fallback-плагин:** `@azumag/opencode-rate-limit-fallback@2.1.0`, конфиг `~/.config/opencode/rate-limit-fallback.json` (9 звеньев, cycle).
-- **Скрипт проверки:** `quota-check.ps1` → `models-status.json`.
-- **Шаблоны и установка:** `templates/`, `install.ps1`, `verify.ps1`.
+- **OpenCode V2:** провайдеры `gemini-gw`, `gemini-gw2`, `gemini-gw3`
+  (`package: @opencode/ai/providers/openai-compatible`, endpoint `.../<gateway>/compat`).
+- **Скрипты:** `install.ps1` (установка), `verify.ps1` (проверка),
+  `quota-check.ps1` (статус моделей по шлюзам → `models-status.json`).
+- **`worker.js` + `wrangler.toml`** — необязательный собственный прокси-воркер
+  (если нужно ходить в Gemini вообще без AI Gateway).
 
-## Ключи и их индексы (критично)
-- Валидные ключи в `Gemini.txt` — на строках **1, 9, 17** (0-based). Строки 0 и 2 невалидны (`API_KEY_INVALID`).
-- Соответствие:
-  - `GEMINI_API_KEY` ← строка 1 (шлюз `default`)
-  - `GEMINI_API_KEY_2` ← строка 9 (шлюз `gw2`)
-  - `GEMINI_API_KEY_3` ← строка 17 (шлюз `gw3`)
-- Не менять это соответствие без перепроверки каждого ключа через `quota-check.ps1`.
+## Ключи и индексы (критично)
 
-## Токены шлюзов
-- `local/cf-aig-token.txt` ← шлюз `default` → переменная `CF_AIG_TOKEN`
-- `local/cf-aig-token-gw2.txt` ← шлюз `gw2` → переменная `CF_AIG_TOKEN_GW2`
-- `local/cf-aig-token-gw3.txt` ← шлюз `gw3` → переменная `CF_AIG_TOKEN_GW3`
+В `Gemini.txt` валидные ключи лежат на строках **1, 10 и 19** (0-based).
+Строки 0, 2–7, 9, 11–17, 20–25 — мусор/подписи, строки 8 и 17 пустые.
 
-## Модели в конфиге (актуальный минимум)
-- `google-ai-studio/gemini-flash-lite-latest` (~500 RPD на ключ) — основная.
-- `google-ai-studio/gemini-3.5-flash-lite` (~500 RPD на ключ) — fallback.
-- `google-ai-studio/gemini-3.5-flash` (~20 RPD на ключ, только как последнее звено).
+| Файл `local/` | Источник | Шлюз |
+| :--- | :--- | :--- |
+| `key1.txt` / `token1.txt` | строка 1 | `default` |
+| `key2.txt` / `token2.txt` | строка 10 | `gw2` |
+| `key3.txt` / `token3.txt` | строка 19 | `gw3` |
 
-Не использовать:
-- `gemini-2.5-flash` и `gemini-2.5-pro` — отдают 404 для новых ключей.
+Соответствие не менять без перепроверки: `verify.ps1` пингует все три шлюза.
 
-## Известные transient-проблемы
-- `HTTP_503` от AI Gateway/апстрима — временная недоступность, не ошибка конфига. Проверять повторным запуском `quota-check.ps1` позже.
-- `HTTP_429` — дневная квота Free Tier исчерпана. Сброс в полночь Pacific Time.
-- `401 AiGatewayError` — неверный/протухший токен шлюза; пересоздать в дашборде (Settings → Create authentication token).
+> Прежняя версия README и `quota-check.ps1` указывали строки 1/9/17 — это была
+> ошибка (путаница 0-based и 1-based). Исправлено.
 
-## Восстановление (быстро)
-1. Запусти `powershell -ExecutionPolicy Bypass -File E:\github\gemini-proxy\quota-check.ps1` — проверь, какие модели живы.
-2. Проверь `~/.config/opencode/opencode.json` (валидный JSON, провайдеры/headers).
-3. Проверь `~/.config/opencode/rate-limit-fallback.json`.
-4. В новом терминале: `opencode run "тест"` без `--model`.
+## Почему `{file:...}`, а не переменные окружения
 
-Подробная инструкция для новой машины — в разделе «Восстановление на новой машине».
+OpenCode V2 подставляет содержимое файла в конфиг через `{file:путь}`.
+Поэтому `GEMINI_API_KEY`, `CF_AIG_TOKEN*` в окружении **не нужны**, а
+`install.ps1` их больше не создаёт. Файлы пишутся в **UTF-8 без BOM**: BOM
+попал бы в значение ключа и дал бы 401.
 
-## Восстановление на новой машине
-
-Требуется: Windows, PowerShell 5.1+, установленный OpenCode, аккаунт Cloudflare с тремя шлюзами (`default`, `gw2`, `gw3`).
+## Установка
 
 1. `git clone <repo> E:\github\gemini-proxy`
-2. Скопируй `templates/secrets.example.txt` → `local/secrets.txt`, заполни реальными значениями:
-   - `KEY_1/2/3` — три валидных Gemini API key (разные проекты). Соответствие по умолчанию: KEY_1=строка 1, KEY_2=строка 9, KEY_3=строка 17 из `Gemini.txt`.
-   - `TOKEN_DEFAULT/GW2/GW3` — токены аутентификации AI Gateway (создаются в дашборде для каждого шлюза).
-   - `ACCOUNT_ID` — ID аккаунта Cloudflare.
-3. Положи `Gemini.txt` (или пропусти — `install.ps1` берёт ключи из `secrets.txt`).
-4. Запусти: `powershell -ExecutionPolicy Bypass -File E:\github\gemini-proxy\install.ps1`
-5. **Закрой и открой новый терминал** (чтобы подхватились User env vars).
-6. Запусти: `powershell -ExecutionPolicy Bypass -File E:\github\gemini-proxy\verify.ps1` — должен быть `RESULT: OK`.
-7. Запусти: `powershell -ExecutionPolicy Bypass -File E:\github\gemini-proxy\quota-check.ps1` — должен показать статусы моделей по трём провайдерам.
+2. Скопировать `templates/secrets.example.txt` → `local/secrets.txt`, заполнить:
+   - `KEY_1/2/3` — ключи из строк 1/10/19;
+   - `TOKEN_DEFAULT/GW2/GW3` — токены аутентификации шлюзов из дашборда Cloudflare;
+   - `ACCOUNT_ID` — ID аккаунта.
+3. `powershell -ExecutionPolicy Bypass -File .\install.ps1`
+   Конфиг `~/.config/opencode/opencode.json` **объединяется** с существующим:
+   `mcp` и другие провайдеры сохраняются, старый файл копируется в `.bak-<дата>`.
+   Модель по умолчанию не меняется, если она уже задана
+   (принудительно — флаг `-SetDefaultModel`).
+4. `powershell -ExecutionPolicy Bypass -File .\verify.ps1` → `RESULT: OK`.
+5. В OpenCode: `/models` → группу `Gemini Flash Lite` (`default`, `gw2`, `gw3`).
+   Перезапуск не нужен: конфиг подхватывается на лету.
 
-Если на шаге 6 падает `gateway ping` с 401 — пересоздай токены в дашборде (Settings → Create authentication token).
-Если 404 — модель недоступна для ключа, замени `gemini-flash-lite-latest` на актуальную из `quota-check.ps1`.
+## Модели
+
+- `google-ai-studio/gemini-flash-lite-latest` — основная (~500 RPD на ключ).
+- `google-ai-studio/gemini-3.5-flash-lite` — запасная.
+- `google-ai-studio/gemini-3.5-flash` — только как последнее звено (~20 RPD).
+
+Не использовать: `gemini-2.5-flash`, `gemini-2.5-pro` — отдают 404 для новых ключей.
+
+## Fallback при 429
+
+Плагин `@azumag/opencode-rate-limit-fallback` собран под V1 API плагинов
+(`@opencode-ai/plugin@1.18.16`) и в OpenCode V2 может не загрузиться. По умолчанию
+`install.ps1` его не ставит. Если нужен — `-EnableFallback` положит
+`rate-limit-fallback.json`, но работоспособность надо проверить вручную.
+
+Практичная замена: три провайдера в `/models` и переключение вручную при 429.
+
+## Известные transient-проблемы
+
+- `HTTP_503` — временная недоступность шлюза/апстрима, повторить позже.
+- `HTTP_429` — дневная квота Free Tier исчерпана, сброс в полночь Pacific Time.
+- `401 AiGatewayError` — неверный/протухший токен шлюза: пересоздать в дашборде
+  (Settings → Create authentication token), затем снова `install.ps1`.
+
+## Собственный воркер (необязательно)
+
+`worker.js` — обратный прокси Gemini API для Cloudflare Workers:
+`/v1beta/*` и OpenAI-совместимый `/v1beta/openai/chat/completions`, стриминг SSE.
+Секреты — `wrangler secret put GEMINI_API_KEY` / `PROXY_TOKEN`.
+Проверка: `node test-proxy.mjs https://gemini-proxy.<sub>.workers.dev <PROXY_TOKEN>`.
 
 ## Запреты
-- Не коммитить `local/` (токены), `Gemini.txt`, `secrets.txt`, `models-status.json`.
-- Не пушить ключи в git.
+
+- Не коммитить `local/`, `Gemini.txt`, `secrets.txt`, `models-status.json`.
+- Не пушить ключи и токены в git.

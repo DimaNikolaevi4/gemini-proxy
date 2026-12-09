@@ -1,21 +1,59 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Устанавливает конфигурацию OpenCode + Gemini через Cloudflare AI Gateway на новой машине.
+  Устанавливает конфигурацию OpenCode V2 + Gemini через Cloudflare AI Gateway.
   Требует: local/secrets.txt (по образцу templates/secrets.example.txt).
+
+.DESCRIPTION
+  Создаёт local/*.txt (ключи и токены) без BOM, подставляет их в ~/.config/opencode/opencode.json
+  через ссылки {file:...} и объединяет three провайдера gemini-gw / gemini-gw2 / gemini-gw3
+  с уже существующим конфигом (mcp, другие провайдеры сохраняются).
+
+  Переменные окружения (GEMINI_API_KEY, CF_AIG_TOKEN*) больше не используются:
+  OpenCode V2 читает значения из файлов, поэтому env-переменные не нужны.
+
+.PARAMETER SetDefaultModel
+  Переключить модель по умолчанию на Gemini. Без флага существующее значение model сохраняется.
+
+.PARAMETER EnableFallback
+  Дополнительно положить rate-limit-fallback.json для старого (V1) плагина.
+  В OpenCode V2 этот пакет не подключается автоматически и может быть несовместим.
 #>
 [CmdletBinding()]
 param(
     [string]$RepoRoot = $PSScriptRoot,
-    [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode"
+    [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
+    [switch]$SetDefaultModel,
+    [switch]$EnableFallback
 )
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
+$RepoRoot = (Resolve-Path $RepoRoot).Path
 
 $ErrorActionPreference = "Stop"
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 function Fail($msg) { Write-Host "FAIL: $msg" -ForegroundColor Red; exit 1 }
 function Ok($msg)   { Write-Host "OK:   $msg" -ForegroundColor Green }
+
+function Write-TextNoBom($path, $text) {
+    [IO.File]::WriteAllText($path, $text, $Utf8NoBom)
+}
+
+function Merge-Json([object]$Base, [object]$Patch) {
+    foreach ($prop in $Patch.PSObject.Properties) {
+        $target = $Base.PSObject.Properties[$prop.Name]
+        if ($null -eq $target) {
+            $Base | Add-Member -NotePropertyName $prop.Name -NotePropertyValue $prop.Value
+        }
+        elseif ($prop.Value -is [pscustomobject] -and $target.Value -is [pscustomobject]) {
+            Merge-Json $target.Value $prop.Value
+        }
+        else {
+            $target.Value = $prop.Value
+        }
+    }
+}
 
 # 1. Проверка secrets
 $secretsPath = Join-Path $RepoRoot "local\secrets.txt"
@@ -23,7 +61,7 @@ if (-not (Test-Path $secretsPath)) {
     Fail "Не найден $secretsPath. Скопируй templates/secrets.example.txt в local/secrets.txt и заполни."
 }
 $secrets = @{}
-Get-Content $secretsPath | ForEach-Object {
+([IO.File]::ReadAllText($secretsPath, [Text.Encoding]::UTF8) -split "`r?`n") | ForEach-Object {
     if ($_ -match '^\s*#' -or $_ -match '^\s*$') { return }
     $kv = $_ -split '=', 2
     if ($kv.Count -eq 2) { $secrets[$kv[0].Trim()] = $kv[1].Trim() }
@@ -33,17 +71,8 @@ foreach ($k in 'KEY_1','KEY_2','KEY_3','TOKEN_DEFAULT','TOKEN_GW2','TOKEN_GW3','
 }
 Ok "secrets.txt прочитан, 7 полей"
 
-# 2. User-level переменные окружения
-[Environment]::SetEnvironmentVariable('GEMINI_API_KEY',   $secrets['KEY_1'],          'User')
-[Environment]::SetEnvironmentVariable('GEMINI_API_KEY_2', $secrets['KEY_2'],          'User')
-[Environment]::SetEnvironmentVariable('GEMINI_API_KEY_3', $secrets['KEY_3'],          'User')
-[Environment]::SetEnvironmentVariable('CF_AIG_TOKEN',     $secrets['TOKEN_DEFAULT'],  'User')
-[Environment]::SetEnvironmentVariable('CF_AIG_TOKEN_GW2', $secrets['TOKEN_GW2'],      'User')
-[Environment]::SetEnvironmentVariable('CF_AIG_TOKEN_GW3', $secrets['TOKEN_GW3'],      'User')
-Ok "6 переменных окружения записаны на уровне User"
-
-# 3. Копирование ключей и токенов в local/ (для {file:...} и quota-check)
-$fileMap = @{
+# 2. Ключи и токены в local/ без BOM ({file:...} читает файл целиком)
+$fileMap = [ordered]@{
     "cf-aig-token.txt"     = $secrets['TOKEN_DEFAULT']
     "cf-aig-token-gw2.txt" = $secrets['TOKEN_GW2']
     "cf-aig-token-gw3.txt" = $secrets['TOKEN_GW3']
@@ -54,55 +83,63 @@ $fileMap = @{
     "token2.txt"           = $secrets['TOKEN_GW2']
     "token3.txt"           = $secrets['TOKEN_GW3']
 }
+$localDir = Join-Path $RepoRoot "local"
+if (-not (Test-Path $localDir)) { New-Item -ItemType Directory -Path $localDir -Force | Out-Null }
 foreach ($name in $fileMap.Keys) {
-    $path = Join-Path $RepoRoot "local\$name"
-    Set-Content -Path $path -Value $fileMap[$name] -NoNewline -Encoding UTF8
+    Write-TextNoBom (Join-Path $localDir $name) $fileMap[$name]
 }
-Ok "9 файлов ключей/токенов записаны в local/"
+Ok "9 файлов ключей/токенов записаны в local/ (UTF-8 без BOM)"
 
-# 4. Рендер конфигов OpenCode из шаблонов
+# 3. Рендер конфига OpenCode из шаблона (формат OpenCode V2)
 if (-not (Test-Path $OpenCodeConfigDir)) { New-Item -ItemType Directory -Path $OpenCodeConfigDir -Force | Out-Null }
 
-function Render-Template($src, $dst) {
-    $content = Get-Content $src -Raw
-    $repoRootNorm = ($RepoRoot -replace '\\','/')
-    $content = $content -replace '\{\{ACCOUNT_ID\}\}', $secrets['ACCOUNT_ID']
-    $content = $content -replace '\{\{REPO_ROOT\}\}', $repoRootNorm
-    $content = $content -replace '\{\{KEY_1\}\}', $secrets['KEY_1']
-    $content = $content -replace '\{\{KEY_2\}\}', $secrets['KEY_2']
-    $content = $content -replace '\{\{KEY_3\}\}', $secrets['KEY_3']
-    $content = $content -replace '\{\{TOKEN_DEFAULT\}\}', $secrets['TOKEN_DEFAULT']
-    $content = $content -replace '\{\{TOKEN_GW2\}\}', $secrets['TOKEN_GW2']
-    $content = $content -replace '\{\{TOKEN_GW3\}\}', $secrets['TOKEN_GW3']
-    if (Test-Path $dst) {
-        $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
-        Copy-Item $dst $bak
-        Write-Host "BACKUP: $bak"
+$repoRootNorm = ($RepoRoot -replace '\\','/')
+$content = [IO.File]::ReadAllText((Join-Path $RepoRoot "templates\opencode.json.template"), [Text.Encoding]::UTF8)
+$content = $content -replace '\{\{ACCOUNT_ID\}\}', $secrets['ACCOUNT_ID']
+$content = $content -replace '\{\{REPO_ROOT\}\}', $repoRootNorm
+$patch = $content | ConvertFrom-Json
+
+$cfgPath = Join-Path $OpenCodeConfigDir "opencode.json"
+if (Test-Path $cfgPath) {
+    $bak = "$cfgPath.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+    Copy-Item $cfgPath $bak
+    Write-Host "BACKUP: $bak" -ForegroundColor DarkGray
+
+    # читаем и пишем строго как UTF-8: конфиг содержит кириллицу (пути в mcp)
+    $base = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    if (-not $SetDefaultModel -and $base.PSObject.Properties['model']) {
+        # не навязываем модель по умолчанию, если она уже выбрана
+        $patch.PSObject.Properties.Remove('model')
     }
-    Set-Content -Path $dst -Value $content -Encoding UTF8 -NoNewline
+    Merge-Json $base $patch
+    Write-TextNoBom $cfgPath ($base | ConvertTo-Json -Depth 20)
+    Ok "opencode.json обновлён (провайдеры gemini-gw* добавлены, остальное сохранено)"
+} else {
+    Write-TextNoBom $cfgPath $content
+    Ok "opencode.json создан"
 }
 
-Render-Template (Join-Path $RepoRoot "templates\opencode.json.template")          (Join-Path $OpenCodeConfigDir "opencode.json")
-Render-Template (Join-Path $RepoRoot "templates\rate-limit-fallback.json.template") (Join-Path $OpenCodeConfigDir "rate-limit-fallback.json")
-Ok "Конфиги OpenCode отрендерены"
+if ($EnableFallback) {
+    $fb = Get-Content (Join-Path $RepoRoot "templates\rate-limit-fallback.json.template") -Raw
+    Write-TextNoBom (Join-Path $OpenCodeConfigDir "rate-limit-fallback.json") $fb
+    Write-Host "WARN: rate-limit-fallback.json положен, но плагин @azumag/opencode-rate-limit-fallback написан под V1." -ForegroundColor Yellow
+}
 
-# 5. Валидация JSON
-Get-Content (Join-Path $OpenCodeConfigDir "opencode.json") -Raw | ConvertFrom-Json | Out-Null
-Get-Content (Join-Path $OpenCodeConfigDir "rate-limit-fallback.json") -Raw | ConvertFrom-Json | Out-Null
+# 4. Валидация JSON
+[IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json | Out-Null
 Ok "JSON валиден"
 
-# 6. Проверка OpenCode CLI
+# 5. Проверка OpenCode CLI (не критично)
 $oc = Get-Command opencode -ErrorAction SilentlyContinue
 if (-not $oc) {
-    Write-Host "WARN: opencode не найден в PATH. Установи OpenCode и перезапусти проверку." -ForegroundColor Yellow
-} else {
-    Ok "opencode найден: $($oc.Source)"
+    $candidate = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe"
+    if (Test-Path $candidate) { $oc = [pscustomobject]@{ Source = $candidate } }
 }
+if ($oc) { Ok "opencode найден: $($oc.Source)" }
+else { Write-Host "WARN: opencode не найден. Установи OpenCode." -ForegroundColor Yellow }
 
 Write-Host ""
 Write-Host "Установка завершена. Дальше:" -ForegroundColor Cyan
-Write-Host "  1. Закрой и открой новый терминал (чтобы подхватились User env vars)."
-Write-Host "  2. Запусти: powershell -File $RepoRoot\verify.ps1"
-
-
-
+Write-Host "  1. Проверь: powershell -ExecutionPolicy Bypass -File $RepoRoot\verify.ps1"
+Write-Host "  2. В OpenCode: /models -> Gemini Flash Lite (default / gw2 / gw3)."
+Write-Host "     Перезапуск не нужен: конфиг подхватывается на лету."

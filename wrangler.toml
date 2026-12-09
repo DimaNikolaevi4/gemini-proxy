@@ -3,7 +3,8 @@ main = "worker.js"
 compatibility_date = "2025-11-01"
 workers_dev = true
 
-# Секреты задаются командами:
+# Секреты воркера задаются командами:
 #   npx wrangler secret put GEMINI_API_KEY
 #   npx wrangler secret put PROXY_TOKEN
-# Значения хранятся локально в local/ (в git не попадает).
+# Значения не хранятся в репозитории и не кладутся в local/ (это отдельные
+# секреты Cloudflare, а не ключи для AI Gateway).

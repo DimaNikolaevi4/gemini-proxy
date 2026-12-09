@@ -1,7 +1,11 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Проверяет работоспособность конфигурации: env vars, наличие конфигов, доступность моделей, fallback.
+  Проверяет конфигурацию Gemini через Cloudflare AI Gateway: файлы секретов,
+  конфиг OpenCode V2 и фактический ответ шлюзов в формате, которым ходит OpenCode.
+
+.DESCRIPTION
+  Ничего не меняет. Возвращает код 1, если хотя бы одна проверка провалилась.
 #>
 [CmdletBinding()]
 param(
@@ -10,6 +14,8 @@ param(
 )
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
+$RepoRoot = (Resolve-Path $RepoRoot).Path
+
 $ErrorActionPreference = "Continue"
 $fail = 0
 
@@ -18,53 +24,71 @@ function Check($name, $ok, $detail = "") {
     else     { Write-Host "[FAIL] $name $detail" -ForegroundColor Red; $script:fail++ }
 }
 
-# 1. Env vars
-foreach ($v in 'GEMINI_API_KEY','GEMINI_API_KEY_2','GEMINI_API_KEY_3','CF_AIG_TOKEN','CF_AIG_TOKEN_GW2','CF_AIG_TOKEN_GW3') {
-    $val = [Environment]::GetEnvironmentVariable($v, 'User')
-    Check "env $v" ($val -and $val.Length -gt 0) "(len=$($val.Length))"
+function Read-Secret($name) {
+    $path = Join-Path $RepoRoot "local\$name"
+    if (-not (Test-Path $path)) { return $null }
+    return ([IO.File]::ReadAllText($path)).Trim()
 }
 
-# 2. Конфиги
-foreach ($f in 'opencode.json','rate-limit-fallback.json') {
-    $p = Join-Path $OpenCodeConfigDir $f
-    $exists = Test-Path $p
-    $valid = $false
-    if ($exists) {
-        try { Get-Content $p -Raw | ConvertFrom-Json | Out-Null; $valid = $true } catch {}
+# 1. Файлы ключей и токенов (без BOM: {file:...} читает файл целиком)
+foreach ($f in 'key1.txt','key2.txt','key3.txt','token1.txt','token2.txt','token3.txt') {
+    $path = Join-Path $RepoRoot "local\$f"
+    $exists = Test-Path $path
+    $bytes = if ($exists) { [IO.File]::ReadAllBytes($path) } else { @() }
+    $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+    $len = if ($exists) { ([IO.File]::ReadAllText($path)).Trim().Length } else { 0 }
+    Check "file local/$f" ($exists -and $len -gt 20 -and -not $hasBom) "(exists=$exists, len=$len, bom=$hasBom)"
+}
+
+# 2. Конфиг OpenCode: провайдеры и ссылки на файлы
+$cfgPath = Join-Path $OpenCodeConfigDir "opencode.json"
+$cfg = $null
+$valid = $false
+if (Test-Path $cfgPath) {
+    try { $cfg = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json; $valid = $true } catch {}
+}
+Check "config opencode.json" ($valid) "($cfgPath)"
+
+if ($valid) {
+    foreach ($id in 'gemini-gw','gemini-gw2','gemini-gw3') {
+        $p = $cfg.providers.$id
+        $ok = $null -ne $p -and $p.package -eq '@opencode/ai/providers/openai-compatible' `
+              -and $p.settings.baseURL -match '/compat$' `
+              -and $p.settings.apiKey -match '\{file:.*key\d\.txt\}' `
+              -and $p.headers.'cf-aig-authorization' -match '\{file:.*token\d\.txt\}'
+        Check "provider $id" $ok "(package=$($p.package))"
     }
-    Check "config $f" ($exists -and $valid) "(exists=$exists, json_valid=$valid)"
 }
 
-# 3. CLI
-$oc = Get-Command opencode -ErrorAction SilentlyContinue
-if (-not $oc) {
-    $fallback = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe"
-    if (Test-Path $fallback) { $oc = [pscustomobject]@{ Source = $fallback } }
-}
-Check "opencode in PATH" ($null -ne $oc) "($($oc.Source))"
+# 3. Фактический ответ шлюзов в формате OpenAI (как ходит OpenCode)
+$gwMap = @(
+    @{ gateway = 'default'; key = (Read-Secret 'key1.txt'); token = (Read-Secret 'token1.txt') },
+    @{ gateway = 'gw2';     key = (Read-Secret 'key2.txt'); token = (Read-Secret 'token2.txt') },
+    @{ gateway = 'gw3';     key = (Read-Secret 'key3.txt'); token = (Read-Secret 'token3.txt') }
+)
+$acc = if ($valid -and $cfg.providers.'gemini-gw'.settings.baseURL -match '/v1/([0-9a-f]+)/') { $matches[1] } else { $null }
+if (-not $acc) { $acc = '43b8d91b89ed5dfb5f02f2777ddb1f59' }
 
-# 4. Quota check
-$q = Join-Path $RepoRoot "quota-check.ps1"
-Check "quota-check.ps1 exists" (Test-Path $q)
+$bodyFile = Join-Path $env:TEMP 'gemini-verify-body.json'
+'{"model":"google-ai-studio/gemini-flash-lite-latest","messages":[{"role":"user","content":"ping"}]}' |
+    Set-Content -Path $bodyFile -Encoding ASCII -NoNewline
 
-# 5. Пробный вызов через шлюз (один, чтобы не жечь квоту)
-$key = $env:GEMINI_API_KEY
-$tok = $env:CF_AIG_TOKEN
-if (-not $key) { $key = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY','User') }
-if (-not $tok) { $tok = [Environment]::GetEnvironmentVariable('CF_AIG_TOKEN','User') }
-if ($key -and $tok) {
-    $acc = '43b8d91b89ed5dfb5f02f2777ddb1f59'
-    $body = '{"contents":[{"role":"user","parts":[{"text":"ping"}]}]}'
-    $bodyFile = Join-Path $env:TEMP 'gemini-verify-body.json'
-    $body | Set-Content -Path $bodyFile -Encoding ASCII -NoNewline
-    $url = "https://gateway.ai.cloudflare.com/v1/$acc/default/google-ai-studio/v1beta/models/gemini-flash-lite-latest:generateContent"
+foreach ($g in $gwMap) {
+    if (-not $g.key -or -not $g.token) {
+        Check "gateway $($g.gateway)" $false "(нет ключа/токена в local/)"
+        continue
+    }
+    $url = "https://gateway.ai.cloudflare.com/v1/$acc/$($g.gateway)/compat/chat/completions"
     $http = curl.exe -sS -o NUL -w "%{http_code}" $url `
-        -H "Content-Type: application/json" -H "x-goog-api-key: $key" `
-        -H "cf-aig-authorization: Bearer $tok" --data-binary "@$bodyFile" 2>$null
-    Check "gateway ping (default/flash-lite-latest)" ($http -eq '200') "(HTTP=$http)"
-} else {
-    Check "gateway ping (default/flash-lite-latest)" $false "(missing key/token in env)"
+        -H "Content-Type: application/json" `
+        -H "Authorization: Bearer $($g.key)" `
+        -H "cf-aig-authorization: Bearer $($g.token)" `
+        --data-binary "@$bodyFile" 2>$null
+    Check "gateway $($g.gateway) compat" ($http -eq '200') "(HTTP=$http)"
 }
+
+# 4. Вспомогательные скрипты
+Check "quota-check.ps1" (Test-Path (Join-Path $RepoRoot "quota-check.ps1"))
 
 Write-Host ""
 if ($fail -eq 0) { Write-Host "RESULT: OK" -ForegroundColor Green; exit 0 }
