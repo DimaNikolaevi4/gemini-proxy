@@ -1,5 +1,6 @@
 // Пример полного конфига OpenCode V2 для этой машины (09.12.2026).
-// Плейсхолдеры: <ACCOUNT_ID> — ID аккаунта Cloudflare, <CFUT_TOKEN> — токен Workers AI.
+// Плейсхолдеры: <ACCOUNT_ID> — ID аккаунта Cloudflare для AI Gateway,
+// <CF_ACCOUNT_ID> — ID аккаунта для Workers AI (это разные аккаунты).
 // Ключи Gemini и токены шлюзов не вписываются сюда: на них ссылаются файлы {file:...}.
 // Копировать блоками в ~/.config/opencode/opencode.json, а не целиком:
 // install.ps1 сам добавляет gemini-gw* и не трогает остальное.
@@ -65,13 +66,33 @@
       }
     },
 
+    // ── 1b. Gemini нативно (без OpenAI-трансляции): надёжные thought_signature ─
+    // Тот же ключ key1 и та же квота, но прямой generateContent через шлюз.
+    "gemini-native": {
+      "name": "Google AI Studio native via CF AI Gateway",
+      "package": "@opencode/ai/providers/google",
+      "settings": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/<ACCOUNT_ID>/default/google-ai-studio/v1beta",
+        "apiKey": "{file:E:/github/opencode-setup/local/key1.txt}"
+      },
+      "headers": {
+        "cf-aig-authorization": "Bearer {file:E:/github/opencode-setup/local/token1.txt}"
+      },
+      "models": {
+        "gemini-flash-lite-latest": { "name": "Flash Lite — нативный канал (key1)" },
+        "gemini-3.5-flash-lite": { "name": "3.5 Flash Lite — нативный канал (key1)" }
+      }
+    },
+
     // ── 2. Cloudflare Workers AI: бесплатные 10 000 нейронов в сутки ────────
-    "cloudflare": {
+    // id — cf-workers, НЕ cloudflare: `cloudflare` занят встроенным провайдером
+    // OpenCode, он игнорирует settings и отвечает Authentication error.
+    "cf-workers": {
       "name": "Cloudflare Workers AI",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1",
-        "apiKey": "<CFUT_TOKEN>"
+        "baseURL": "https://api.cloudflare.com/client/v4/accounts/<CF_ACCOUNT_ID>/ai/v1",
+        "apiKey": "{file:E:/github/opencode-setup/local/cf-workers-ai-token.txt}"
       },
       "models": {
         "glm-4.7-flash": { "name": "GLM 4.7 Flash (Cloudflare)", "modelID": "@cf/zai-org/glm-4.7-flash" },
