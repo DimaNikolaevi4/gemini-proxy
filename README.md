@@ -18,7 +18,10 @@
 - **Скрипты:** `install.ps1` (установка), `verify.ps1` (проверка),
   `test-fallback.ps1` (автотест переключения при 429),
   `update-plugin.ps1` (безопасное обновление плагина),
+  `check-cloudflare.ps1` (проверка Workers AI),
   `quota-check.ps1` (статус моделей по шлюзам → `models-status.json`).
+- **Cloudflare Workers AI** — второй провайдер, справка в
+  `docs/cloudflare-workers-ai.md`.
 - **Fallback при 429:** `@azumag/opencode-rate-limit-fallback@2.1.1`
   (V2-сборка) + `rate-limit-fallback.json`, включается `install.ps1 -EnableFallback`.
 - **`worker.js` + `wrangler.toml`** — необязательный собственный прокси-воркер
@@ -169,6 +172,26 @@ OpenCode V2 подставляет содержимое файла в конфи
 `latest` (1.70.11) — V1-ветка, скрипт её не использует. Быстрый вариант без
 автотеста: `.\update-plugin.ps1 -SkipTest`.
 Проверено 09.12.2026: откат при сломанном шаблоне вернул конфиги байт в байт.
+
+## Второй провайдер: Cloudflare Workers AI
+
+Кроме Gemini, в `opencode.json` живёт провайдер `cloudflare` (Workers AI).
+Он доступен из РФ без VPN, работает через тот же OpenAI-совместимый пакет и
+даёт независимую квоту. Подробная справка — `docs/cloudflare-workers-ai.md`.
+
+Коротко, по состоянию на 09.12.2026:
+
+- план — **Workers Free**: 10 000 нейронов в сутки, сброс 00:00 UTC;
+- 5 моделей в конфиге, все отвечают `200` и поддерживают инструменты;
+  основная — `cloudflare/glm-4.7-flash` (самый дешёвый вход, 131k контекста);
+- практический расход — 100–300 запросов в сутки при агентской работе;
+- `glm-5.3`, `deepseek-v4.1-flash-1017` и другие платные модели отдают `403`
+  на free-плане;
+- rate limit — 300 запросов в минуту;
+- проверка: `.\check-cloudflare.ps1` (печатает HTTP, ответ и нейроны).
+
+Cloudflare можно добавить последним звеном fallback — тогда при исчерпании всех
+ключей Gemini сессия уходит на Workers AI.
 
 ## Известные transient-проблемы
 
