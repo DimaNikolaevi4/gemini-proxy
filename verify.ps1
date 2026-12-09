@@ -16,8 +16,7 @@ param(
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
     [switch]$SkipNetwork
 )
-if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
-if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
+if (-not $RepoRoot) { $RepoRoot = $PSScriptRoot }
 $RepoRoot = (Resolve-Path $RepoRoot).Path
 
 $ErrorActionPreference = "Continue"

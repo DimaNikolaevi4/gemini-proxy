@@ -15,8 +15,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
-if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
+if (-not $RepoRoot) { $RepoRoot = $PSScriptRoot }
 $RepoRoot = (Resolve-Path $RepoRoot).Path
 if (-not $OutputPath) { $OutputPath = Join-Path $RepoRoot "models-status.json" }
 

@@ -1,0 +1,119 @@
+// Пример полного конфига OpenCode V2 для этой машины (09.12.2026).
+// Плейсхолдеры: <ACCOUNT_ID> — ID аккаунта Cloudflare, <CFUT_TOKEN> — токен Workers AI.
+// Ключи Gemini и токены шлюзов не вписываются сюда: на них ссылаются файлы {file:...}.
+// Копировать блоками в ~/.config/opencode/opencode.json, а не целиком:
+// install.ps1 сам добавляет gemini-gw* и не трогает остальное.
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Основная модель: бесплатная Gemini Flash Lite через шлюз default.
+  "model": "gemini-gw/google-ai-studio/gemini-flash-lite-latest",
+
+  // Встроенный провайдер google заблокирован из РФ и только путает панель.
+  "policies": [
+    { "action": "provider.use", "resource": "google", "effect": "deny" }
+  ],
+
+  // Плагин автоматического переключения при 429 (V2-сборка, не latest).
+  "plugins": ["@azumag/opencode-rate-limit-fallback@2.1.1"],
+
+  "providers": {
+    // ── 1. Gemini через Cloudflare AI Gateway: три ключа, три шлюза ──────────
+    "gemini-gw": {
+      "name": "Google AI Studio via CF AI Gateway (default)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/<ACCOUNT_ID>/default/compat",
+        "apiKey": "{file:E:/github/opencode-setup/local/key1.txt}"
+      },
+      "headers": {
+        "cf-aig-authorization": "Bearer {file:E:/github/opencode-setup/local/token1.txt}"
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Flash Lite — ключ 1 (основная)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "3.5 Flash Lite — ключ 1 (запас)" }
+      }
+    },
+    "gemini-gw2": {
+      "name": "Google AI Studio via CF AI Gateway (gw2)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/<ACCOUNT_ID>/gw2/compat",
+        "apiKey": "{file:E:/github/opencode-setup/local/key2.txt}"
+      },
+      "headers": {
+        "cf-aig-authorization": "Bearer {file:E:/github/opencode-setup/local/token2.txt}"
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Flash Lite — ключ 2 (резерв)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "3.5 Flash Lite — ключ 2 (запас)" }
+      }
+    },
+    "gemini-gw3": {
+      "name": "Google AI Studio via CF AI Gateway (gw3)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://gateway.ai.cloudflare.com/v1/<ACCOUNT_ID>/gw3/compat",
+        "apiKey": "{file:E:/github/opencode-setup/local/key3.txt}"
+      },
+      "headers": {
+        "cf-aig-authorization": "Bearer {file:E:/github/opencode-setup/local/token3.txt}"
+      },
+      "models": {
+        "google-ai-studio/gemini-flash-lite-latest": { "name": "Flash Lite — ключ 3 (резерв)" },
+        "google-ai-studio/gemini-3.5-flash-lite": { "name": "3.5 Flash Lite — ключ 3 (запас)" }
+      }
+    },
+
+    // ── 2. Cloudflare Workers AI: бесплатные 10 000 нейронов в сутки ────────
+    "cloudflare": {
+      "name": "Cloudflare Workers AI",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1",
+        "apiKey": "<CFUT_TOKEN>"
+      },
+      "models": {
+        "glm-4.7-flash": { "name": "GLM 4.7 Flash (Cloudflare)", "modelID": "@cf/zai-org/glm-4.7-flash" },
+        "llama-3.3-70b-fast": { "name": "Llama 3.3 70B Fast (Cloudflare)", "modelID": "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
+        "gpt-oss-120b": { "name": "GPT OSS 120B (Cloudflare)", "modelID": "@cf/openai/gpt-oss-120b" },
+        "gpt-oss-20b": { "name": "GPT OSS 20B (Cloudflare)", "modelID": "@cf/openai/gpt-oss-20b" },
+        "gemma-4-26b-a4b-it": { "name": "Gemma 4 26B A4B IT (Cloudflare)", "modelID": "@cf/google/gemma-4-26b-a4b-it" }
+      }
+    },
+
+    // ── 3. GigaChat (Сбер) через локальный прокси ───────────────────────────
+    // Нужен запущенный `node gigachat/proxy.mjs`; ключи — в local/gigachat.env.
+    "gigachat": {
+      "name": "GigaChat (Сбер) via local proxy",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18081/v1",
+        "apiKey": "local-proxy"
+      },
+      "models": {
+        "GigaChat-3-Ultra": { "name": "GigaChat 3 Ultra (Сбер)" },
+        "GigaChat-3-Pro": { "name": "GigaChat 3 Pro (Сбер)" },
+        "GigaChat-3-Lightning": { "name": "GigaChat 3 Lightning (Сбер)" },
+        "GigaChat-2": { "name": "GigaChat 2 (Сбер)" }
+      }
+    }
+  },
+
+  // ── 4. OpenCode Go / Console ────────────────────────────────────────────────
+  // Провайдер встроенный, в конфиг не пишется: подключение — /connect → OpenCode.
+  // Модели: opencode-go/<id> (подписка) и opencode/<id> (кредиты/бесплатные).
+  // Пример: "model": "opencode-go/kimi-k3"
+
+  // MCP-серверы (пример: browse). Необязательны для каналов моделей.
+  "mcp": {
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": ["C:\\Users\\<user>\\.local\\bin\\browse.exe", "mcp"],
+        "cwd": "~",
+        "pool": true
+      }
+    }
+  }
+}

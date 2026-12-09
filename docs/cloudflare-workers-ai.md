@@ -38,7 +38,10 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 
 Ключ лежит прямо в конфиге (в отличие от Gemini, где `{file:...}`). Если нужно
 так же вынести в файл: положить токен в `local/cf-workers-ai-token.txt` и
-заменить `apiKey` на `{file:E:/github/gemini-proxy/local/cf-workers-ai-token.txt}`.
+заменить `apiKey` на `{file:E:/github/opencode-setup/local/cf-workers-ai-token.txt}`.
+
+Сам токен вида `cfut_…` хранится в `E:\github\secrets\ai.txt` (вне git). Account ID
+— не секрет, он есть в конфиге и в URL панели Cloudflare.
 
 Вызов в OpenCode: `cloudflare/glm-4.7-flash` (префикс — id провайдера,
 суффикс — ключ из `models`).
@@ -145,3 +148,16 @@ HTTP-код, ответ модели и число нейронов, отдел�
 Дописать в `~/.config/opencode/rate-limit-fallback.json` → `fallbackModels`,
 затем `verify.ps1 -SkipNetwork`. Смысл: 10 000 нейронов в сутки — это ещё
 несколько сотен запросов сверх лимитов Gemini.
+
+## Кто ещё использует этот аккаунт
+
+Квота нейронов общая на аккаунт Cloudflare, поэтому её расходуют не только
+сессии OpenCode:
+
+- `MAX\roles\blogger\tools\gptoss_news_post.py` — генерация постов `ainow`
+  моделью `@cf/openai/gpt-oss-120b` (конфиг `ainow-boot-gptoss-automation.json`);
+- `kalendar\docs\ai-orchestration` — маршрутизация моделей и промты.
+
+При активной генерации постов вечером свободных нейронов для OpenCode остаётся
+меньше: `check-cloudflare.ps1` покажет `429`, если дневной лимит уже выбран.
+

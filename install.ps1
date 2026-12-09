@@ -37,8 +37,7 @@ param(
     [string]$FallbackPluginVersion = '2.1.1',
     [int]$CooldownMinutes = 0
 )
-if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
-if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
+if (-not $RepoRoot) { $RepoRoot = $PSScriptRoot }
 $RepoRoot = (Resolve-Path $RepoRoot).Path
 
 $ErrorActionPreference = "Stop"
