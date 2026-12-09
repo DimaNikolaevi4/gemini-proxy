@@ -16,6 +16,7 @@
 - **OpenCode V2:** провайдеры `gemini-gw`, `gemini-gw2`, `gemini-gw3`
   (`package: @opencode/ai/providers/openai-compatible`, endpoint `.../<gateway>/compat`).
 - **Скрипты:** `install.ps1` (установка), `verify.ps1` (проверка),
+  `test-fallback.ps1` (автотест переключения при 429),
   `quota-check.ps1` (статус моделей по шлюзам → `models-status.json`).
 - **Fallback при 429:** `@azumag/opencode-rate-limit-fallback@2.1.1`
   (V2-сборка) + `rate-limit-fallback.json`, включается `install.ps1 -EnableFallback`.
@@ -59,9 +60,15 @@ OpenCode V2 подставляет содержимое файла в конфи
    (принудительно — флаг `-SetDefaultModel`).
 4. `powershell -ExecutionPolicy Bypass -File .\verify.ps1` → `RESULT: OK`.
 5. Fallback (необязательно): `.\install.ps1 -EnableFallback` — подключает плагин
-   и цепочку `gemini-gw → gw2 → gw3`.
-6. В OpenCode: `/models` → группу `Gemini Flash Lite` (`default`, `gw2`, `gw3`).
+   и цепочку `gemini-gw → gw2 → gw3`. Версия плагина —
+   `-FallbackPluginVersion` (по умолчанию `2.1.1`, сборка `opencode-v2`).
+6. `powershell -ExecutionPolicy Bypass -File .\test-fallback.ps1` — автотест
+   переключения: поднимает mock-провайдер с 429 и проверяет, что ответ пришёл
+   уже с Gemini. Конфиги восстанавливает сам.
+7. В OpenCode: `/models` → группу `Gemini Flash Lite` (`default`, `gw2`, `gw3`).
    Перезапуск не нужен: конфиг подхватывается на лету.
+
+Проверка без расхода квоты: `.\verify.ps1 -SkipNetwork` — только конфиг и файлы.
 
 ## Модели
 
@@ -91,6 +98,15 @@ OpenCode V2 подставляет содержимое файла в конфи
 
 Проверено 09.12.2026: mock-провайдер отдавал 429, OpenCode показал
 `retrying (attempt 2)`, сессия переключилась на `gemini-gw` и ответила.
+
+Повторить проверку в любой момент: `.\test-fallback.ps1` (mock на
+`localhost`, `opencode run --standalone`, конфиги восстанавливаются в `finally`).
+Скрипт печатает число запросов к mock, код выхода и признак ответа.
+
+Обновить плагин: `npm view @azumag/opencode-rate-limit-fallback dist-tags`
+(нужен тег `opencode-v2`), затем
+`.\install.ps1 -EnableFallback -FallbackPluginVersion <версия>`.
+После обновления — `.\verify.ps1` и `.\test-fallback.ps1`.
 
 ## Известные transient-проблемы
 

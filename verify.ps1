@@ -6,11 +6,15 @@
 
 .DESCRIPTION
   Ничего не меняет. Возвращает код 1, если хотя бы одна проверка провалилась.
+
+.PARAMETER SkipNetwork
+  Не ходить в шлюзы (не расходовать квоту). Проверяются только конфиг и файлы.
 #>
 [CmdletBinding()]
 param(
     [string]$RepoRoot = $PSScriptRoot,
-    [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode"
+    [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
+    [switch]$SkipNetwork
 )
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
@@ -61,30 +65,35 @@ if ($valid) {
 }
 
 # 3. Фактический ответ шлюзов в формате OpenAI (как ходит OpenCode)
-$gwMap = @(
-    @{ gateway = 'default'; key = (Read-Secret 'key1.txt'); token = (Read-Secret 'token1.txt') },
-    @{ gateway = 'gw2';     key = (Read-Secret 'key2.txt'); token = (Read-Secret 'token2.txt') },
-    @{ gateway = 'gw3';     key = (Read-Secret 'key3.txt'); token = (Read-Secret 'token3.txt') }
-)
-$acc = if ($valid -and $cfg.providers.'gemini-gw'.settings.baseURL -match '/v1/([0-9a-f]+)/') { $matches[1] } else { $null }
-if (-not $acc) { $acc = '43b8d91b89ed5dfb5f02f2777ddb1f59' }
+if ($SkipNetwork) {
+    Write-Host "[SKIP] сетевые проверки шлюзов (-SkipNetwork)" -ForegroundColor DarkGray
+}
+else {
+    $gwMap = @(
+        @{ gateway = 'default'; key = (Read-Secret 'key1.txt'); token = (Read-Secret 'token1.txt') },
+        @{ gateway = 'gw2';     key = (Read-Secret 'key2.txt'); token = (Read-Secret 'token2.txt') },
+        @{ gateway = 'gw3';     key = (Read-Secret 'key3.txt'); token = (Read-Secret 'token3.txt') }
+    )
+    $acc = if ($valid -and $cfg.providers.'gemini-gw'.settings.baseURL -match '/v1/([0-9a-f]+)/') { $matches[1] } else { $null }
+    if (-not $acc) { $acc = '43b8d91b89ed5dfb5f02f2777ddb1f59' }
 
-$bodyFile = Join-Path $env:TEMP 'gemini-verify-body.json'
-'{"model":"google-ai-studio/gemini-flash-lite-latest","messages":[{"role":"user","content":"ping"}]}' |
-    Set-Content -Path $bodyFile -Encoding ASCII -NoNewline
+    $bodyFile = Join-Path $env:TEMP 'gemini-verify-body.json'
+    '{"model":"google-ai-studio/gemini-flash-lite-latest","messages":[{"role":"user","content":"ping"}]}' |
+        Set-Content -Path $bodyFile -Encoding ASCII -NoNewline
 
-foreach ($g in $gwMap) {
-    if (-not $g.key -or -not $g.token) {
-        Check "gateway $($g.gateway)" $false "(нет ключа/токена в local/)"
-        continue
+    foreach ($g in $gwMap) {
+        if (-not $g.key -or -not $g.token) {
+            Check "gateway $($g.gateway)" $false "(нет ключа/токена в local/)"
+            continue
+        }
+        $url = "https://gateway.ai.cloudflare.com/v1/$acc/$($g.gateway)/compat/chat/completions"
+        $http = curl.exe -sS -o NUL -w "%{http_code}" $url `
+            -H "Content-Type: application/json" `
+            -H "Authorization: Bearer $($g.key)" `
+            -H "cf-aig-authorization: Bearer $($g.token)" `
+            --data-binary "@$bodyFile" 2>$null
+        Check "gateway $($g.gateway) compat" ($http -eq '200') "(HTTP=$http)"
     }
-    $url = "https://gateway.ai.cloudflare.com/v1/$acc/$($g.gateway)/compat/chat/completions"
-    $http = curl.exe -sS -o NUL -w "%{http_code}" $url `
-        -H "Content-Type: application/json" `
-        -H "Authorization: Bearer $($g.key)" `
-        -H "cf-aig-authorization: Bearer $($g.token)" `
-        --data-binary "@$bodyFile" 2>$null
-    Check "gateway $($g.gateway) compat" ($http -eq '200') "(HTTP=$http)"
 }
 
 # 4. Fallback-плагин (необязателен, но если подключён — проверяем цепочку)
@@ -117,6 +126,18 @@ if ($hasFallbackPlugin) {
         $unknown = @($chain | Where-Object { $null -eq $cfg.providers.($_.providerID) })
         Check "fallback chain ($($chain.Count) links)" ($chain.Count -gt 0 -and $unknown.Count -eq 0) `
             "(unknown providers: $($unknown.Count))"
+    }
+
+    # Реально загруженная сборка: V1 в V2 не работает, нужен dist/v2.js
+    $cacheRoot = Join-Path $env:USERPROFILE ".cache\opencode\npm\@azumag"
+    $v2 = Get-ChildItem -Path $cacheRoot -Recurse -Filter 'v2.js' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match 'opencode-rate-limit-fallback' } | Select-Object -First 1
+    if ($v2) {
+        $ver = if ($v2.FullName -match 'rate-limit-fallback@([0-9][^\\/]*)') { $matches[1] } else { '?' }
+        Check "plugin build is V2 (dist/v2.js)" $true "(v$ver)"
+    }
+    else {
+        Write-Host "[WARN] сборка плагина ещё не в кэше: запусти OpenCode один раз" -ForegroundColor Yellow
     }
 }
 

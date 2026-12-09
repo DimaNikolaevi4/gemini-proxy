@@ -16,15 +16,20 @@
   Переключить модель по умолчанию на Gemini. Без флага существующее значение model сохраняется.
 
 .PARAMETER EnableFallback
-  Подключить плагин @azumag/opencode-rate-limit-fallback@2.1.1 (сборка opencode-v2)
-  и положить rate-limit-fallback.json с цепочкой gemini-gw / gemini-gw2 / gemini-gw3.
+  Подключить плагин @azumag/opencode-rate-limit-fallback (сборка V2, по умолчанию
+  2.1.1) и положить rate-limit-fallback.json с цепочкой gemini-gw / gw2 / gw3.
+
+.PARAMETER FallbackPluginVersion
+  Версия fallback-плагина. Нужна сборка из ветки opencode-v2: 1.x работает
+  только с V1 API плагинов.
 #>
 [CmdletBinding()]
 param(
     [string]$RepoRoot = $PSScriptRoot,
     [string]$OpenCodeConfigDir = "$env:USERPROFILE\.config\opencode",
     [switch]$SetDefaultModel,
-    [switch]$EnableFallback
+    [switch]$EnableFallback,
+    [string]$FallbackPluginVersion = '2.1.1'
 )
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = 'E:\github\gemini-proxy' }
@@ -120,7 +125,8 @@ if (Test-Path $cfgPath) {
 }
 
 if ($EnableFallback) {
-    $pluginId = '@azumag/opencode-rate-limit-fallback@2.1.1'
+    # Ветка opencode-v2 у пакета: 1.x собрана под V1 API плагинов и в V2 не грузится.
+    $pluginId = "@azumag/opencode-rate-limit-fallback@$FallbackPluginVersion"
     $base = [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
 
     $existing = @()
@@ -163,5 +169,6 @@ else { Write-Host "WARN: opencode не найден. Установи OpenCode."
 Write-Host ""
 Write-Host "Установка завершена. Дальше:" -ForegroundColor Cyan
 Write-Host "  1. Проверь: powershell -ExecutionPolicy Bypass -File $RepoRoot\verify.ps1"
-Write-Host "  2. В OpenCode: /models -> Gemini Flash Lite (default / gw2 / gw3)."
+Write-Host "  2. Если включён fallback: powershell -ExecutionPolicy Bypass -File $RepoRoot\test-fallback.ps1"
+Write-Host "  3. В OpenCode: /models -> Gemini Flash Lite (default / gw2 / gw3)."
 Write-Host "     Перезапуск не нужен: конфиг подхватывается на лету."
