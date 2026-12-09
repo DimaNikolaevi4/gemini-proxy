@@ -6,6 +6,8 @@
 
 .DESCRIPTION
   Ничего не меняет. Возвращает код 1, если хотя бы одна проверка провалилась.
+  Ответ 503 (временная перегрузка модели у Gemini) не считается провалом сразу:
+  шлюз опрашивается до трёх раз с паузой 5 секунд.
 
 .PARAMETER SkipNetwork
   Не ходить в шлюзы (не расходовать квоту). Проверяются только конфиг и файлы.
@@ -97,12 +99,21 @@ else {
             continue
         }
         $url = "https://gateway.ai.cloudflare.com/v1/$acc/$($g.gateway)/compat/chat/completions"
-        $http = curl.exe -sS -o NUL -w "%{http_code}" $url `
-            -H "Content-Type: application/json" `
-            -H "Authorization: Bearer $($g.key)" `
-            -H "cf-aig-authorization: Bearer $($g.token)" `
-            --data-binary "@$bodyFile" 2>$null
-        Check "gateway $($g.gateway) compat" ($http -eq '200') "(HTTP=$http)"
+        # 503 у Gemini — это перегрузка модели, а не битый ключ/токен,
+        # поэтому повторяем запрос, прежде чем записывать провал проверки.
+        $attempts = 3
+        $http = ''
+        for ($i = 1; $i -le $attempts; $i++) {
+            $http = curl.exe -sS -o NUL -w "%{http_code}" $url `
+                -H "Content-Type: application/json" `
+                -H "Authorization: Bearer $($g.key)" `
+                -H "cf-aig-authorization: Bearer $($g.token)" `
+                --data-binary "@$bodyFile" 2>$null
+            if ($http -ne '503' -or $i -eq $attempts) { break }
+            Start-Sleep -Seconds 5
+        }
+        $detail = if ($http -eq '200' -and $i -gt 1) { "(HTTP=$http, попытка $i из $attempts)" } else { "(HTTP=$http)" }
+        Check "gateway $($g.gateway) compat" ($http -eq '200') $detail
     }
 }
 
