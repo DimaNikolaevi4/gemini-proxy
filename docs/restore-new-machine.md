@@ -56,11 +56,13 @@
    Ожидаемо: `RESULT: OK` и три `gateway … HTTP=200`. Если 401 — токен шлюза
    не тот или в файле BOM; если 429 — квота ключа исчерпана, проверить другой.
 
-4. **Добавить Cloudflare Workers AI.** Провайдер `cf-workers` прописан в
-   `templates/opencode.json.template` не полностью: шаблон управляет только
-   Gemini. Добавьте в `~/.config/opencode/opencode.json` блок из
-   `templates/opencode.example.jsonc` (раздел `cloudflare`), подставив свой
-   `ACCOUNT_ID` и `cfut_…`. Проверка: `.\check-cloudflare.ps1`.
+4. **Добавить токен Cloudflare Workers AI.** Провайдер `cf-workers` уже приходит
+   из `templates/opencode.json.template` при `install.ps1`. Нужен только токен
+   `cfut_…`: добавьте его в `local/secrets.txt` как `CF_WORKERS_TOKEN` и
+   перезапустите `install.ps1`, либо положите в
+   `local/cf-workers-ai-token.txt` вручную (UTF-8 без BOM, без кавычек).
+   Проверка: `.\verify.ps1` (строка `provider cf-workers`) и
+   `.\check-cloudflare.ps1`.
 
 5. **Включить fallback (необязательно).**
 

@@ -81,7 +81,12 @@ README, `docs/cloudflare-workers-ai.md`, `docs/troubleshooting.md`,
 `api.cloudflare.com/client/v4/accounts/<CF_ACCOUNT_ID>/ai/v1`.
 
 **Причина.** Это два разных аккаунта: AI Gateway `43b8d91b…`, Workers AI
-`07277dbc…`. Один и тот же идентификатор в обоих местах не работает.
+`914c784a…`. Один и тот же идентификатор в обоих местах не работает.
+
+**Уточнение 10.12.2026.** Рабочий аккаунт Workers AI — `914c784a…` (проверено:
+`/ai/models/search` → `200`, обычный запрос к `@cf/zai-org/glm-4.7-flash` →
+`200`). Ранее записанный `07277dbc…` отвечает `403`, то есть старая запись в
+этом журнале и в `secrets.example.txt` была неверной и уже исправлена.
 
 **Решение.** В `local/secrets.txt` отдельные поля `ACCOUNT_ID` и
 `CF_ACCOUNT_ID`; `install.ps1` подставляет каждое в свой шаблон.

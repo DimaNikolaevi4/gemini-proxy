@@ -39,8 +39,10 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 Токен лежит в `local/cf-workers-ai-token.txt` (UTF-8 без BOM, в `.gitignore`) и
 подставляется в `apiKey` через `{file:...}` — так же, как ключи Gemini. Токен
 вида `cfut_…` берётся из переменной окружения `CLOUDFLARE_API_TOKEN` или из
-`E:\github\secrets\ai.txt` (вне git). В файл токен пишется без кавычек: если в
-`CLOUDFLARE_API_TOKEN` он сохранён как `"cfut_…"`, обрежь кавычки по краям.
+`E:\github\secrets\ai.txt` (вне git). `install.ps1` записывает этот файл, если в
+`local/secrets.txt` задано поле `CF_WORKERS_TOKEN`; без поля файл остаётся как
+есть. В файл токен пишется без кавычек: если в `CLOUDFLARE_API_TOKEN` он сохранён
+как `"cfut_…"`, обрежь кавычки по краям.
 
 **id провайдера — `cf-workers`, не `cloudflare`.** `cloudflare` — встроенный
 провайдер OpenCode: он перекрывает блок `providers.cloudflare`, игнорирует
@@ -49,7 +51,8 @@ Cloudflare Workers AI — инференс моделей на edge-сети Clo
 
 **Важно: аккаунт Workers AI обычно другой, чем у AI Gateway.** У AI Gateway в
 baseURL стоит аккаунт `43b8d9…`, а токен `cfut_…` выпущен в аккаунте
-`07277dbc…`. Поэтому в `local/secrets.txt` есть отдельное поле `CF_ACCOUNT_ID`
+`914c78…` (проверено 10.12.2026: прежний `07277dbc…` отвечает `403`). Поэтому в
+`local/secrets.txt` есть отдельное поле `CF_ACCOUNT_ID`
 (если его нет — `install.ps1` подставит `ACCOUNT_ID`). Если перепутать аккаунты,
 API отвечает `401 Authentication error`, хотя сам токен рабочий. Account ID — не
 секрет: он есть в конфиге и в URL панели Cloudflare.

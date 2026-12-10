@@ -82,6 +82,9 @@ foreach ($k in 'KEY_1','KEY_2','KEY_3','TOKEN_DEFAULT','TOKEN_GW2','TOKEN_GW3','
 # Workers AI может жить в другом аккаунте Cloudflare, чем AI Gateway
 $cfAccountId = if ($secrets['CF_ACCOUNT_ID']) { $secrets['CF_ACCOUNT_ID'] } else { $secrets['ACCOUNT_ID'] }
 Ok "secrets.txt прочитан, 7 обязательных полей (CF_ACCOUNT_ID: $(if ($secrets['CF_ACCOUNT_ID']) { 'свой' } else { 'взят из ACCOUNT_ID' }))"
+if (-not $secrets['CF_ACCOUNT_ID']) {
+    Write-Host "[WARN] CF_ACCOUNT_ID не указан: в Workers AI подставлен ACCOUNT_ID от AI Gateway. Если это разные аккаунты, будет 401/403 - добавь CF_ACCOUNT_ID в local/secrets.txt (см. docs/cloudflare-workers-ai.md)." -ForegroundColor Yellow
+}
 
 # 2. Ключи и токены в local/ без BOM ({file:...} читает файл целиком)
 $fileMap = [ordered]@{
@@ -101,6 +104,19 @@ foreach ($name in $fileMap.Keys) {
     Write-TextNoBom (Join-Path $localDir $name) $fileMap[$name]
 }
 Ok "9 файлов ключей/токенов записаны в local/ (UTF-8 без BOM)"
+
+# Токен Workers AI: пишем только если он есть в secrets.txt, иначе оставляем файл как есть
+$cfTokenPath = Join-Path $localDir "cf-workers-ai-token.txt"
+if ($secrets['CF_WORKERS_TOKEN']) {
+    Write-TextNoBom $cfTokenPath $secrets['CF_WORKERS_TOKEN']
+    Ok "local/cf-workers-ai-token.txt записан из CF_WORKERS_TOKEN"
+}
+elseif (Test-Path $cfTokenPath) {
+    Ok "local/cf-workers-ai-token.txt оставлен как есть (CF_WORKERS_TOKEN не задан)"
+}
+else {
+    Write-Host "[WARN] Нет local/cf-workers-ai-token.txt: провайдер cf-workers не пройдёт авторизацию. Добавь CF_WORKERS_TOKEN=cfut_... в local/secrets.txt (токен из env CLOUDFLARE_API_TOKEN или E:\github\secrets\ai.txt)." -ForegroundColor Yellow
+}
 
 # 3. Рендер конфига OpenCode из шаблона (формат OpenCode V2)
 if (-not (Test-Path $OpenCodeConfigDir)) { New-Item -ItemType Directory -Path $OpenCodeConfigDir -Force | Out-Null }
@@ -132,6 +148,14 @@ if (Test-Path $cfgPath) {
         $patch.PSObject.Properties.Remove('model')
     }
     Merge-Json $base $patch
+    # зарезервированные id провайдеров: блок `cloudflare` OpenCode игнорирует и
+    # падает на своей авторизации — заменяется нашим `cf-workers` (см. docs/findings.md)
+    foreach ($reserved in 'cloudflare') {
+        if ($base.providers.PSObject.Properties[$reserved]) {
+            $base.providers.PSObject.Properties.Remove($reserved)
+            Write-Host "[WARN] провайдер '$reserved' удалён из конфига: id зарезервирован OpenCode, используй cf-workers" -ForegroundColor Yellow
+        }
+    }
     # провайдеры из шаблона управляются репозиторием: список моделей синхронизируем,
     # чтобы убранные из шаблона модели не оставались в панели
     foreach ($provId in @($patch.providers.PSObject.Properties.Name)) {
@@ -216,7 +240,7 @@ if ($EnableFallback) {
     if ($fb.PSObject.Properties['cooldownMs']) { $fb.cooldownMs = $cooldownMs }
     else { $fb | Add-Member -NotePropertyName 'cooldownMs' -NotePropertyValue $cooldownMs }
     Write-TextNoBom $fbPath ($fb | ConvertTo-Json -Depth 10)
-    Ok "rate-limit-fallback.json записан (9 звеньев, cycle, cooldown $([math]::Round($cooldownMs/60000)) мин)"
+    Ok "rate-limit-fallback.json записан ($(@($fb.fallbackModels).Count) звеньев, cycle, cooldown $([math]::Round($cooldownMs/60000)) мин)"
 }
 
 # 4. Валидация JSON
