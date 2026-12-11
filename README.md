@@ -15,7 +15,7 @@ Workers AI, GigaChat (Сбер) и OpenCode Go.
 | **Gemini** через Cloudflare AI Gateway | `gemini-gw`, `gemini-gw2`, `gemini-gw3` | 3 ключа × 2 модели, ~3000 запросов в сутки, обход блокировки из РФ | `local/key1-3.txt`, `local/token1-3.txt` (из `E:\github\secrets\gemini.txt`, строки 1/10/19) |
 | **Gemini нативно** через тот же шлюз | `gemini-native` | 2 модели на ключе key1; прямой `generateContent`, надёжнее с инструментами (thought_signature) | `local/key1.txt`, `local/token1.txt` |
 | **Cloudflare Workers AI** | `cf-workers` | 10 000 нейронов в сутки, 5 моделей, работает без VPN | `local/cf-workers-ai-token.txt` (из env `CLOUDFLARE_API_TOKEN`); аккаунт — `CF_ACCOUNT_ID` в `secrets.txt` |
-| **GigaChat (Сбер)** | `gigachat` (через локальный прокси) | российский API, модели GigaChat-3 / GigaChat-2 | `local/gigachat.env` (из `E:\github\secrets\gigachat.txt`) |
+| **GigaChat (Сбер)** | `gigachat` (через локальный шлюз gpt2giga) | российский API, модели GigaChat-3 / GigaChat-2, инструменты (tool calling) | `gpt2giga/.env` (из `E:\github\secrets\gigachat.txt`) |
 | **OpenCode Go** | `opencode` | подписка OpenCode, модели `opencode/<id>`, оплата по подписке | аккаунт OpenCode, вход через `/connect` |
 
 Первые два работают автоматически и бесплатно. GigaChat — по требованию, через
@@ -35,6 +35,7 @@ thought_signature`. Тогда — новая сессия; для Gemini-сес
 | `docs/gemini-via-gateway.md` | Gemini через AI Gateway: ключи, шлюзы, установка, модели, fallback при 429 |
 | `docs/cloudflare-workers-ai.md` | Workers AI: модели, квоты, расход нейронов, проверка |
 | `docs/gigachat-sber.md` | GigaChat: OAuth, прокси, модели, ограничения |
+| `docs/gpt2giga.md` | GigaChat через локальный шлюз gpt2giga: автозапуск, супервизор, TLS, проверка |
 | `docs/opencode-go.md` | OpenCode Go и Console: подписка, модели, чем отличается от бесплатных каналов |
 | `docs/restore-new-machine.md` | восстановление на чистой машине: пошагово, с проверками |
 | `docs/troubleshooting.md` | 401 / 429 / 503, TLS и русские корневые сертификаты, частые ошибки |

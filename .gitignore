@@ -5,3 +5,13 @@ models-status.json
 node_modules/
 .wrangler/
 .cache/
+
+# gpt2giga (локальный шлюз GigaChat): среда, секреты и рабочие логи
+gpt2giga/.venv/
+gpt2giga/.env
+gpt2giga/*.log
+gpt2giga/logs/
+gpt2giga/removed-autostart/
+# бандл CA собирается на конкретной машине (антивирус + Минцифры)
+certs/windows_ca_bundle.pem
+__pycache__/
